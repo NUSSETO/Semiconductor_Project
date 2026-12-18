@@ -81,3 +81,5 @@ htmlcov/
 *.log
 .env
 .cache/
+.Rhistory
+

@@ -103,7 +103,7 @@ pip install -r requirements.txt
 
 4. **Download dataset**
 - Download the WM811K dataset from [Kaggle](https://www.kaggle.com/datasets/qingyi/wm811k-wafer-map)
-- Place `LSWMD.pkl` in the project root directory
+- Place `LSWMD.pkl` in the `data/` directory (`data/LSWMD.pkl`)
 
 ---
 
