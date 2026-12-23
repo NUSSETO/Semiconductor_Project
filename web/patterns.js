@@ -98,5 +98,14 @@
         return wafer;
     }
 
-    root.WaferPatterns = { blank, make };
+    // Several patterns on one wafer: a die fails when it fails in any of them.
+    function mix(names) {
+        const wafer = make(names[0]);
+        for (const name of names.slice(1)) {
+            make(name).cells.forEach((die, i) => { if (die === 2) wafer.cells[i] = 2; });
+        }
+        return wafer;
+    }
+
+    root.WaferPatterns = { blank, make, mix };
 })(typeof window === 'undefined' ? globalThis : window);

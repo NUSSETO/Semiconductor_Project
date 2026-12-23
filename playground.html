@@ -64,6 +64,7 @@
               <span class="top-class" id="top-class-name"></span>
               <span class="top-prob" id="top-class-prob"></span>
             </div>
+            <p class="also-there" id="also-there" hidden></p>
           </div>
 
           <ul class="prob-list" id="prob-list" aria-label="Class probabilities"></ul>
@@ -80,6 +81,7 @@
         <div class="panel examples-panel">
           <h2 class="panel-title">Start from an example</h2>
           <div class="example-grid" id="example-grid" role="group" aria-label="Example defect patterns"></div>
+          <button type="button" class="tool-btn real-btn" id="btn-mix">Two patterns at once</button>
           <button type="button" class="tool-btn real-btn" id="btn-real">A real factory wafer</button>
           <p class="key-hint" id="example-note" aria-live="polite" hidden></p>
         </div>
@@ -152,7 +154,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>The network was trained on real wafers (WM-811K dataset). On 3,120 defective ones from production lots it had never seen, it picks the right one of the eight patterns 89% of the time. When "normal" is allowed as an answer, it takes 9% of them for normal wafers. The real wafers shown here come from that same test; the examples are drawn by the page.</p>
+      <p>The network was trained on real wafers (WM-811K dataset). On 3,120 defective ones from production lots it had never seen, it picks the right one of the eight patterns 89% of the time. When "normal" is allowed as an answer, it takes 8% of them for normal wafers. It also names further patterns on the same wafer; on two or three real wafers laid over each other, it names every pattern and no other in 23% of the cases. The real wafers shown here come from that same test; the examples are drawn by the page.</p>
     </footer>
   </div>
 

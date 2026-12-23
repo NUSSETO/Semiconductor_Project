@@ -1,12 +1,14 @@
 // The trained network in plain JavaScript. weights.js describes its shape:
 // convs: [kernel, inputs, filters, 1 when a 2x2 max pooling follows], all 'same' with ReLU
-// After the last one: the average over the map, then the answer layer.
+// After the last one: the average over the map, then the answer layer. It gives a score to each class,
+// of which the best is the main answer, and then a yes or no to each of the eight patterns.
 function waferNetwork(root) {
     'use strict';
 
     const { classes: CLASSES, size: SIZE, convs: CONVS, weights: WEIGHTS } = root.WAFER_MODEL;
     const HEAT = SIZE / 2 ** CONVS.filter(conv => conv[3]).length;
     const CHANNELS = CONVS[CONVS.length - 1][2];
+    const OUTPUTS = root.WAFER_MODEL.outputs;
     let layers = null;
 
     function halfToFloat(h) {
@@ -28,7 +30,7 @@ function waferNetwork(root) {
             convs: CONVS.map(([k, inputs, filters, pooled]) => ({
                 k, inputs, filters, pooled, weights: take(k * k * inputs * filters), bias: take(filters),
             })),
-            out: take(CHANNELS * CLASSES.length), outBias: take(CLASSES.length),
+            out: take(CHANNELS * OUTPUTS), outBias: take(OUTPUTS),
         };
         if (at !== values.length) throw new Error('Unexpected number of weights');
     }
@@ -136,8 +138,8 @@ function waferNetwork(root) {
         const pull = new Float32Array(CHANNELS);
         for (let j = 0; j < CHANNELS; j++) {
             let mean = 0;
-            for (let c = 0; c < CLASSES.length; c++) mean += layers.out[j * CLASSES.length + c] / CLASSES.length;
-            pull[j] = layers.out[j * CLASSES.length + top] - mean;
+            for (let c = 0; c < CLASSES.length; c++) mean += layers.out[j * OUTPUTS + c] / CLASSES.length;
+            pull[j] = layers.out[j * OUTPUTS + top] - mean;
         }
         const heat = new Float32Array(HEAT * HEAT);
         for (let i = 0; i < features.length; i++) heat[Math.floor(i / CHANNELS)] += features[i] * pull[i % CHANNELS];
@@ -155,12 +157,14 @@ function waferNetwork(root) {
             data = pool(data, size, layer.filters);
             size >>= 1;
         }
-        const scores = dense(average(data), layers.out, layers.outBias);
+        const outputs = dense(average(data), layers.out, layers.outBias);
+        const scores = outputs.slice(0, CLASSES.length);
         const highest = Math.max(...scores);
         const powers = scores.map(score => Math.exp(score - highest));
         const total = powers.reduce((sum, value) => sum + value, 0);
         const top = scores.indexOf(highest);
-        return { probs: powers.map(value => value / total), top, heat: heatMap(data, top) };
+        const present = outputs.slice(CLASSES.length).map(score => 1 / (1 + Math.exp(-score)));
+        return { probs: powers.map(value => value / total), top, present, heat: heatMap(data, top) };
     }
 
     root.WaferModel = { CLASSES, predict };

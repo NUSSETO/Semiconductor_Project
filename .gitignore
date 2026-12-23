@@ -3,6 +3,8 @@
 *.pickle
 LSWMD.pkl
 data/prepared_*
+data/mixed38_*
+data/Wafer_Map_Datasets.npz
 
 # Jupyter Notebook
 .ipynb_checkpoints/

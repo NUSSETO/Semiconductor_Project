@@ -1,7 +1,7 @@
 # Core Machine Learning and Deep Learning
 tensorflow>=2.10.0
 keras>=2.10.0
-torch>=2.0.0            # only for tools/train.py, the second model
+torch>=2.0.0            # only for tools/, the second and third model
 
 # Data Processing and Analysis
 numpy>=1.23.0

@@ -1,0 +1,47 @@
+{
+ "classes": [
+  "Center",
+  "Donut",
+  "Edge-Loc",
+  "Edge-Ring",
+  "Loc",
+  "Near-full",
+  "Random",
+  "Scratch",
+  "none"
+ ],
+ "patterns": [
+  "Center",
+  "Donut",
+  "Edge-Loc",
+  "Edge-Ring",
+  "Loc",
+  "Near-full",
+  "Random",
+  "Scratch"
+ ],
+ "defects_only_accuracy": 0.8897,
+ "defects_only_macro_f1": 0.8744,
+ "all_accuracy": 0.972,
+ "all_macro_f1": 0.7978,
+ "defects_found": 0.9205,
+ "normals_kept": 0.9824,
+ "tested": {
+  "defects": 3120,
+  "normal": 44492
+ },
+ "yes_or_no": {
+  "one_defect_exactly_right": 0.7503,
+  "normals_without_any": 0.9831
+ },
+ "mixed_wm38": {
+  "all_exactly_right": 0.924,
+  "macro_f1": 0.982,
+  "tested": 6932
+ },
+ "real_wafers_laid_over": {
+  "all_exactly_right": 0.226,
+  "macro_f1": 0.679,
+  "tested": 3000
+ }
+}

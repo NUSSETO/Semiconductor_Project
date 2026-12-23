@@ -10,6 +10,12 @@
   var THUMB_CSS_SIZE = 64;
 
   var EMPTY_MESSAGE = "Draw something first.";
+  // Patterns that can share a wafer; the others hide everything or exclude each other.
+  var PAIRS = [
+    ["Center", "Edge-Ring"], ["Center", "Edge-Loc"], ["Center", "Scratch"], ["Center", "Loc"],
+    ["Donut", "Edge-Ring"], ["Donut", "Edge-Loc"], ["Donut", "Scratch"],
+    ["Edge-Ring", "Loc"], ["Edge-Ring", "Scratch"], ["Edge-Loc", "Scratch"], ["Loc", "Scratch"]
+  ];
   var NORMAL = "none";  // the dataset's name for a wafer without a pattern
 
   var PATTERN_HINTS = {
@@ -102,6 +108,8 @@
     dom.topPrediction = document.getElementById("top-prediction");
     dom.topClassName = document.getElementById("top-class-name");
     dom.topClassProb = document.getElementById("top-class-prob");
+    dom.alsoThere = document.getElementById("also-there");
+    dom.btnMix = document.getElementById("btn-mix");
     dom.probList = document.getElementById("prob-list");
     dom.heatToggle = document.getElementById("heat-toggle");
 
@@ -241,6 +249,7 @@
     return {
       probs: probs,
       top: topIndex,
+      present: Array.from(raw.present),
       heat: heat,
       version: nextPredictionVersion++
     };
@@ -604,8 +613,26 @@
     }
   }
 
+  // Every other pattern the model says yes to. The main answer stays the most likely single one.
+  function alsoThere(pred) {
+    var others = defects
+      .map(function (name) {
+        var i = classes.indexOf(name);
+        return { name: name, index: i, chance: pred.present[i] };
+      })
+      .filter(function (other) { return other.chance > 0.5 && other.index !== pred.top; })
+      .sort(function (a, b) { return b.chance - a.chance; })
+      .map(function (other) { return other.name + " " + formatPercent(other.chance); });
+    if (!others.length) {
+      return "";
+    }
+    return (classes[pred.top] === NORMAL ? "But maybe: " : "Also there: ") + others.join(", ");
+  }
+
   function renderDrawResult() {
     var pred = drawState.prediction;
+    dom.alsoThere.textContent = pred && !drawState.error ? alsoThere(pred) : "";
+    dom.alsoThere.hidden = !dom.alsoThere.textContent;
     if (drawState.error) {
       dom.drawMessage.textContent = drawState.error;
       dom.drawMessage.hidden = false;
@@ -914,6 +941,11 @@
       return;
     }
     showExample(nextWafer, "");
+  }
+
+  function loadMix() {
+    var names = PAIRS[Math.floor(Math.random() * PAIRS.length)];
+    showExample(window.WaferPatterns.mix(names), "Made of: " + names.join(" and ") + ".");
   }
 
   function loadRealWafer() {
@@ -1448,6 +1480,7 @@
         chooseSource(btn.getAttribute("data-source"));
       }
     });
+    dom.btnMix.addEventListener("click", loadMix);
     dom.btnReal.addEventListener("click", loadRealWafer);
 
     document.addEventListener("keydown", handleKeyDown);
