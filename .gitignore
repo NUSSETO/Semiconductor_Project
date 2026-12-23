@@ -2,7 +2,7 @@
 *.pkl
 *.pickle
 LSWMD.pkl
-data/prepared_96.npz
+data/prepared_*
 
 # Jupyter Notebook
 .ipynb_checkpoints/

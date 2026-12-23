@@ -2,10 +2,10 @@
   "use strict";
 
   var MAX_UNDO = 50;
-  var DRAW_PREDICT_INTERVAL_MS = 400;
+  var DRAW_PREDICT_INTERVAL_MS = 120;
   var TOTAL_ROUNDS = 10;
   var NOISE_RATE = 0.02;
-  var HEAT_SIZE = 6;
+  var HEAT_SIZE = 8;
   var HEAT_UPSCALE = 60;
   var THUMB_CSS_SIZE = 64;
 

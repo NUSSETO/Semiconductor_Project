@@ -2,38 +2,38 @@
 
 Run from the project folder with data/LSWMD.pkl in place:
 
-    python tools/train.py            # prepare the data once, train, test
-    python tools/train.py --test     # only repeat the test of the saved model
+    python tools/train.py prepare    # once: read the dataset, shrink every wafer to 64 x 64
+    python tools/train.py train      # about 25 minutes on an Apple M4
+    python tools/train.py test       # the final numbers, on lots no step above has used
 
 Differences from main.ipynb:
-- Wafers of one lot look alike, so the validation part holds whole lots that the
-  training part never sees. Splitting at random gave 95% there and 78% on the test.
+- Wafers of one lot look alike, so lots are never shared between training, choosing and testing.
+- The dataset's Training and Test parts hold very different mixes of wafers. 40% of the lots of
+  the Test part are kept for the final numbers and 15% for choosing; the rest is trained on.
 - "none" (a normal wafer) is a class of its own.
-- Every wafer is turned, mirrored and given noise while training.
-- The network ends in an average over the map instead of a large dense layer.
-The dataset's own Test part is used once, for the final numbers.
+- A wafer is shrunk by averaging, so that a thin scratch on a large wafer does not vanish.
 """
-import argparse
 import json
 import pickle
+import sys
 import time
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
 from sklearn.metrics import classification_report, confusion_matrix, f1_score
-from sklearn.model_selection import GroupShuffleSplit
 from torch import nn
 
 SOURCE = "data/LSWMD.pkl"
-PREPARED = "data/prepared_96.npz"
+PREPARED = "data/prepared_64"
 MODEL = "model/wafer_defect_model_v2.pt"
 RESULTS = "model/wafer_defect_model_v2.json"
 CLASSES = ["Center", "Donut", "Edge-Loc", "Edge-Ring", "Loc", "Near-full", "Random", "Scratch", "none"]
-SIZE = 96
-TEST_NORMALS = 20000        # of 110,701: enough for a stable number
-WIDTHS = (24, 48, 96, 128)  # two convolutions of each, halving the map after each pair
+SIZE = 64
+TRAIN, CHOOSE, FINAL = 0, 1, 2
+WIDTHS = (32, 64, 96, 160)  # two convolutions of each, halving the map between the pairs
 
 
 class OnlyData(pickle.Unpickler):
@@ -73,44 +73,54 @@ def first(value):
     return str(flat[0]) if flat.size else ""
 
 
-def resize(wafer):
-    """The same rounding as cv2.INTER_NEAREST and web/model.js."""
-    rows = np.arange(SIZE) * wafer.shape[0] // SIZE
-    cols = np.arange(SIZE) * wafer.shape[1] // SIZE
-    return wafer[np.ix_(rows, cols)].astype(np.uint8)
+@lru_cache(None)
+def shares(count):
+    """How much of each of the count rows falls into each of the SIZE new ones."""
+    edges = np.linspace(0, count, SIZE + 1)
+    ends = np.minimum(edges[1:, None], np.arange(count) + 1)
+    starts = np.maximum(edges[:-1, None], np.arange(count))
+    return (np.maximum(0, ends - starts) * SIZE / count).astype(np.float32)
+
+
+def shrink(wafer):
+    """Two maps of 0 to 255: the share of passing and of failing dies in each cell."""
+    rows, cols = shares(wafer.shape[0]), shares(wafer.shape[1]).T
+    return np.stack([np.rint(rows @ (wafer == die).astype(np.float32) @ cols * 255) for die in (1, 2)]).astype(np.uint8)
 
 
 def load_table():
-    """Every labelled wafer: its map, lot, kind and part (Training or Test)."""
+    """The labelled wafers, each with its role: training, choosing, or the final test."""
     with open(SOURCE, "rb") as handle:
         table = OnlyData(handle, encoding="latin1").load()
     table = pd.DataFrame({"map": table["waferMap"], "lot": table["lotName"],
                           "kind": table["failureType"].map(first),
                           "part": table["trianTestLabel"].map(first)})
-    return table[table["kind"].isin(CLASSES) & table["part"].isin(["Training", "Test"])]
+    table = table[table["kind"].isin(CLASSES) & table["part"].isin(["Training", "Test"])].copy()
+
+    lots = np.sort(table.loc[table["part"] == "Test", "lot"].unique())
+    np.random.default_rng(2026).shuffle(lots)
+    final, choose = np.split(lots, [int(len(lots) * 0.40), int(len(lots) * 0.55)])[:2]
+    table["role"] = np.select([table["lot"].isin(final), table["lot"].isin(choose)], [FINAL, CHOOSE], TRAIN)
+    return table
 
 
 def prepare():
     table = load_table()
-    normal_tests = table.index[(table["kind"] == "none") & (table["part"] == "Test")]
-    extra = max(0, len(normal_tests) - TEST_NORMALS)
-    table = table.drop(np.random.default_rng(2026).choice(normal_tests, extra, replace=False))
-    np.savez(PREPARED, maps=np.stack([resize(m) for m in table["map"]]),
-             labels=table["kind"].map(CLASSES.index).to_numpy(np.int64),
-             lots=table["lot"].astype("category").cat.codes.to_numpy(np.int64),
-             test=(table["part"] == "Test").to_numpy())
+    np.save(PREPARED + "_maps.npy", np.stack([shrink(wafer) for wafer in table["map"]]))
+    np.savez(PREPARED + ".npz", labels=table["kind"].map(CLASSES.index).to_numpy(np.int64), role=table["role"].to_numpy())
+    print(pd.crosstab(table["kind"], table["role"]))
 
 
 class Net(nn.Module):
     def __init__(self):
         super().__init__()
-        layers, inputs = [], 3
+        layers, inputs = [], 2
         for width in WIDTHS:
             for _ in range(2):
                 layers += [nn.Conv2d(inputs, width, 3, padding=1, bias=False), nn.BatchNorm2d(width), nn.ReLU()]
                 inputs = width
             layers.append(nn.MaxPool2d(2))
-        self.features = nn.Sequential(*layers)
+        self.features = nn.Sequential(*layers[:-1])     # the average follows the last pair
         self.drop = nn.Dropout(0.3)
         self.out = nn.Linear(inputs, len(CLASSES))
 
@@ -118,87 +128,97 @@ class Net(nn.Module):
         return self.out(self.drop(self.features(x).mean((2, 3))))
 
 
-def one_hot(maps, device):
-    return F.one_hot(maps.to(device).long(), 3).permute(0, 3, 1, 2).float().contiguous()
+def views(x):
+    """The eight ways to turn and mirror a square."""
+    return [torch.rot90(side, k, (2, 3)) for side in (x, x.flip(3)) for k in range(4)]
 
 
-def vary(maps):
-    """Turn and mirror by random amounts, scale a little, and add noise dies."""
-    count = len(maps)
+def vary(x):
+    """Turn and mirror by random amounts, scale and move a little, and add noise dies."""
+    count, device = len(x), x.device
+    x = torch.cat([view[i::8] for i, view in enumerate(views(x))])
+    order = torch.cat([torch.arange(count)[i::8] for i in range(8)])
     angle = torch.rand(count) * 2 * np.pi
-    zoom = 1 + (torch.rand(count) - 0.5) * 0.16
-    flip = torch.where(torch.rand(count) < 0.5, -1.0, 1.0)
+    zoom = 1 + (torch.rand(count) - 0.5) * 0.2
     turn = torch.zeros(count, 2, 3)
-    turn[:, 0, 0], turn[:, 0, 1] = angle.cos() * zoom * flip, -angle.sin() * zoom
-    turn[:, 1, 0], turn[:, 1, 1] = angle.sin() * zoom * flip, angle.cos() * zoom
-    grid = F.affine_grid(turn, (count, 1, SIZE, SIZE), align_corners=False).to(maps.device)
-    turned = F.grid_sample(maps[:, None].float(), grid, mode="nearest", align_corners=False)[:, 0]
+    turn[:, 0, 0], turn[:, 0, 1] = angle.cos() * zoom, -angle.sin() * zoom
+    turn[:, 1, 0], turn[:, 1, 1] = angle.sin() * zoom, angle.cos() * zoom
+    turn[:, :, 2] = (torch.rand(count, 2) - 0.5) * 0.06
+    grid = F.affine_grid(turn, x.shape, align_corners=False).to(device)
+    turned = F.grid_sample(x, grid, mode="bilinear", align_corners=False)
     # A real wafer is never turned by 13 degrees inside its grid, so leave half as they are.
-    keep = (torch.rand(count) < 0.5).to(maps.device)[:, None, None]
-    quarter = torch.stack([torch.rot90(m, int(k)) for m, k in zip(maps, torch.randint(4, (count,)))])
-    maps = torch.where(keep, quarter.float(), turned)
-    rate = (torch.rand(count) ** 2 * 0.05).to(maps.device)[:, None, None]
-    chance = torch.rand(maps.shape, device=maps.device)
-    return torch.where((chance < rate) & (maps > 0), 3 - maps, maps)
+    x = torch.where((torch.rand(count) < 0.5).to(device)[:, None, None, None], x, turned)
+    rate = (torch.rand(count) ** 2 * 0.05).to(device)[:, None, None]
+    swap = (torch.rand((count, SIZE, SIZE), device=device) < rate)[:, None]
+    return torch.where(swap, x.flip(1), x), order
+
+
+def to_device(maps, pick, device):
+    return torch.from_numpy(np.ascontiguousarray(maps[pick])).to(device).float() / 255
 
 
 @torch.no_grad()
-def predict(net, maps, device, batch=512):
+def predict(net, maps, picks, device, batch=512):
     net.eval()
-    return torch.cat([net(one_hot(maps[i:i + batch], device)).softmax(1).cpu()
-                      for i in range(0, len(maps), batch)]).numpy()
+    chances = []
+    for i in range(0, len(picks), batch):
+        x = to_device(maps, picks[i:i + batch], device)
+        chances.append(net(x).softmax(1).cpu())
+    return torch.cat(chances).numpy()
 
 
-def train(maps, labels, lots, device, epochs, batch):
-    inside, outside = next(GroupShuffleSplit(1, test_size=0.15, random_state=2026).split(maps, labels, lots))
-    print(f"{len(inside):,} wafers to train on, {len(outside):,} from other lots to validate")
-    counts = np.bincount(labels[inside], minlength=len(CLASSES))
-    weights = torch.tensor(np.sqrt(counts.max() / np.maximum(counts, 1)), dtype=torch.float32)
-    chances = weights[labels[inside]].double()
+def even_out(labels):
+    """Chances to pick each wafer: rare kinds more often, by the square root of how rare."""
+    counts = np.bincount(labels, minlength=len(CLASSES))
+    return torch.from_numpy(1 / np.sqrt(np.maximum(counts, 1))[labels])
+
+
+def train(device, epochs=14, steps=400, batch=128):
+    maps, labels, role = load()
+    inside, choose = np.flatnonzero(role == TRAIN), np.flatnonzero(role == CHOOSE)
+    chances = even_out(labels[inside])
     net = Net().to(device)
-    # A running average of the weights; it starts short, so the first epochs count too.
     average = torch.optim.swa_utils.AveragedModel(net, use_buffers=True, avg_fn=lambda old, new, seen: (
         old + (new - old) * max(0.002, 9 / (10 + float(seen)))).to(old.dtype))
     optimiser = torch.optim.AdamW(net.parameters(), lr=3e-3, weight_decay=0.02)
-    steps = len(inside) // batch
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimiser, 3e-3, total_steps=epochs * steps)
-    best, kept = -1, None
+    best = -1
     for epoch in range(epochs):
         net.train()
         began, total = time.time(), 0.0
         order = inside[torch.multinomial(chances, steps * batch, replacement=True).numpy()]
         for i in range(0, len(order), batch):
-            pick = order[i:i + batch]
-            inputs = one_hot(vary(torch.from_numpy(maps[pick]).to(device)), device)
-            loss = F.cross_entropy(net(inputs), torch.from_numpy(labels[pick]).to(device), label_smoothing=0.05)
+            pick = np.sort(order[i:i + batch])
+            x, target = to_device(maps, pick, device), F.one_hot(torch.from_numpy(labels[pick]), len(CLASSES)).float()
+            target = target * 0.95 + 0.05 / len(CLASSES)
+            x, places = vary(x)
+            loss = F.cross_entropy(net(x), target[places].to(device))
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             optimiser.step()
             schedule.step()
             average.update_parameters(net)
-            total += loss.item()
-        answers = predict(average.module, torch.from_numpy(maps[outside]), device).argmax(1)
-        score = f1_score(labels[outside], answers, average="macro")
-        if score > best:
-            best = score
-            kept = {k: v.detach().cpu().clone() for k, v in average.module.state_dict().items()}
-        print(f"epoch {epoch + 1:2}  loss {total / steps:.3f}  other lots: accuracy "
-              f"{(answers == labels[outside]).mean():.4f}  macro F1 {score:.4f}  {time.time() - began:.0f} s", flush=True)
-    return kept
+            if i % (batch * 25) == 0:
+                total += loss.item() * 25
+        answers = predict(average.module, maps, choose, device)
+        score = report(labels[choose], answers)
+        if score["all_macro_f1"] + score["defects_only_macro_f1"] > best:
+            best = score["all_macro_f1"] + score["defects_only_macro_f1"]
+            torch.save({k: v.detach().cpu().clone() for k, v in average.module.state_dict().items()}, MODEL)
+        print(f"epoch {epoch + 1:2}  loss {total / steps:.3f}  {time.time() - began:.0f} s ", *(
+            f"{k} {score[k]:.3f}" for k in list(score)[:6]), flush=True)
 
 
-def test(maps, labels, device):
-    net = Net().to(device)
-    net.load_state_dict(torch.load(MODEL, weights_only=True))
-    chances = predict(net, torch.from_numpy(maps), device)
-    answers = chances.argmax(1)
-    print(classification_report(labels, answers, labels=range(len(CLASSES)), target_names=CLASSES, digits=3, zero_division=0))
-    print(confusion_matrix(labels, answers, labels=range(len(CLASSES))))
-    # The first model only knew the eight defects, so compare on those alone.
-    defects = labels < 8
+def load():
+    data = np.load(PREPARED + ".npz")
+    return np.load(PREPARED + "_maps.npy", mmap_mode="r"), data["labels"], data["role"]
+
+
+def report(labels, chances):
+    answers, defects = chances.argmax(1), labels < 8
+    # The first model only knew the eight defects, so compare on those alone, too.
     eight = chances[defects, :8].argmax(1)
-    result = {
-        "classes": CLASSES,
+    return {
         "defects_only_accuracy": round(float((eight == labels[defects]).mean()), 4),
         "defects_only_macro_f1": round(float(f1_score(labels[defects], eight, average="macro")), 4),
         "all_accuracy": round(float((answers == labels).mean()), 4),
@@ -207,28 +227,32 @@ def test(maps, labels, device):
         "normals_kept": round(float((answers[~defects] == 8).mean()), 4),
         "tested": {"defects": int(defects.sum()), "normal": int((~defects).sum())},
     }
+
+
+def test(device):
+    maps, labels, role = load()
+    final = np.flatnonzero(role == FINAL)
+    net = Net().to(device)
+    net.load_state_dict(torch.load(MODEL, weights_only=True))
+    chances = predict(net, maps, final, device)
+    print(classification_report(labels[final], chances.argmax(1), target_names=CLASSES, digits=3))
+    print(confusion_matrix(labels[final], chances.argmax(1)))
+    result = {"classes": CLASSES, **report(labels[final], chances)}
     print(json.dumps(result, indent=1))
     with open(RESULTS, "w") as handle:
         json.dump(result, handle, indent=1)
 
 
 def main():
-    options = argparse.ArgumentParser()
-    options.add_argument("--test", action="store_true")
-    options.add_argument("--epochs", type=int, default=30)
-    options.add_argument("--batch", type=int, default=128)
-    options = options.parse_args()
     torch.manual_seed(2026)
     device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
-    try:
-        data = np.load(PREPARED)
-    except FileNotFoundError:
+    step = sys.argv[1]
+    if step == "prepare":
         prepare()
-        data = np.load(PREPARED)
-    maps, labels, lots, is_test = (data[k] for k in ("maps", "labels", "lots", "test"))
-    if not options.test:
-        torch.save(train(maps[~is_test], labels[~is_test], lots[~is_test], device, options.epochs, options.batch), MODEL)
-    test(maps[is_test], labels[is_test], device)
+    elif step == "train":
+        train(device)
+    elif step == "test":
+        test(device)
 
 
 if __name__ == "__main__":

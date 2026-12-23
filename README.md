@@ -4,7 +4,7 @@
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.10+-orange.svg)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Accuracy](https://img.shields.io/badge/accuracy-83%25-brightgreen.svg)
+![Accuracy](https://img.shields.io/badge/accuracy-89%25-brightgreen.svg)
 
 An automated defect classification system for semiconductor wafer maps using Convolutional Neural Networks (CNN) to identify and categorize spatial defect patterns.
 
@@ -15,9 +15,9 @@ Double-click `playground.html`. Nothing to install and no server: the trained ne
 - **Draw**: paint defects on a wafer and watch the answer change.
 - **You vs the model**: name the pattern on ten wafers and compare your score with the network's. Pick real wafers, or made-up ones that get fainter every round.
 
-The page uses the second model (see [Results](#results)). Its 216 real wafers (`web/real_wafers.js`) are drawn at random from the WM-811K `Test` part, 24 per class and at most 70 dies across, so odd and mislabelled ones are among them. The examples and the made-up wafers come from `web/patterns.js`; scores on those say nothing about the accuracy reported below.
+The page uses the second model (see [Results](#results)). Its 216 real wafers (`web/real_wafers.js`) are drawn at random from the final test described there, 24 per class and at most 70 dies across, so odd and mislabelled ones are among them. The examples and the made-up wafers come from `web/patterns.js`; scores on those say nothing about the accuracy reported below.
 
-After training a new model, run `python tools/export_weights.py model/wafer_defect_model_v2.pt` to update the page.
+After training a new model, run `python tools/export_weights.py` to update the page.
 
 ## 📋 Table of Contents
 - [Overview](#overview)
@@ -164,24 +164,33 @@ Investigate model performance through confusion matrices:
 
 ### Model Performance Metrics
 
-Both models were tested on the dataset's own `Test` part, on the same 7,894 wafer maps with a defect.
+All numbers come from the same 47,612 wafers: every wafer of 40% of the production lots in the dataset's `Test` part, 3,120 with a defect and 44,492 normal ones. No model was trained on them or chosen by them.
 
-| Which of the 8 patterns is it? | First model (`main.ipynb`) | Second model (`tools/train.py`) |
-|--------|-------|-------|
-| **Accuracy** | 78% | 83% |
-| **Macro F1** | 0.76 | 0.83 |
-| **Weakest class** | Scratch, F1 0.60 | Donut, F1 0.76 |
-| **Model size** | ~19 MB | 1.7 MB |
+| Which of the 8 patterns is it? | First model (`main.ipynb`) | Second model, first version (`f7f24d3`) | Second model (`tools/train.py`) |
+|--------|-------|-------|-------|
+| **Accuracy** | 77% | 82% | 89% |
+| **Macro F1** | 0.76 | 0.82 | 0.88 |
+| **Weakest class** | Scratch, F1 0.61 | Donut, F1 0.73 | Donut, F1 0.82 |
+| **Model size** | ~19 MB | 1.7 MB | 2.3 MB |
 
 The first model only knows the 8 patterns. The second also knows normal wafers (`none`), which makes its task harder:
 
-| With "normal" as a ninth answer | Second model |
-|--------|-------|
-| **Normal wafers recognised** | 98% (of 20,000 drawn from the 110,701 in the `Test` part) |
-| **Defective wafers noticed** | 79%; the other 21% are taken for normal |
-| **Macro F1 over 9 classes** | 0.79 |
+| With "normal" as a ninth answer | First version | Second model |
+|--------|-------|-------|
+| **Normal wafers recognised** | 98.3% | 98.2% |
+| **Defective wafers noticed** | 78% | 91%; the other 9% are taken for normal |
+| **Macro F1 over 9 classes** | 0.73 | 0.80 |
 
-What changed in the second model: whole lots are kept apart for validation (wafers of one lot look alike), every wafer is turned, mirrored, and given noise while training, and the network ends in an average over the map instead of a large dense layer. On other lots of the `Training` part it reaches 99% accuracy, so the `Test` part is a different and harder mix; the numbers above are the honest ones. The `Test` part was used only for these final numbers.
+Normal wafers are 14 times as common in this test, so even 2% false alarms are many: of the wafers it calls defective, about a fifth are normal ones.
+
+What the second model does differently from the first: lots are never shared between training and testing (wafers of one lot look alike), every wafer is turned, mirrored, and given noise while training, and the network ends in an average over the map instead of a large dense layer.
+
+What changed since its first version (how much each change contributed was not measured separately):
+- **More varied wafers.** The `Training` and `Test` parts of the dataset are very different mixes. The first version learned from the `Training` part alone; now the lots of the `Test` part that are not needed for choosing (15%) or for these numbers (40%) are trained on, too.
+- **Shrinking by averaging.** Each of the 64×64 cells holds the share of failing dies in it, so a thin scratch on a large wafer no longer disappears.
+- **Averaged weights** over the last training steps.
+
+Tried without success: letting the model label 200,000 of the unlabelled wafers and training on them as well (no difference beyond chance).
 
 ### Training History
 ![Training History](img/Training_history.png)
@@ -215,9 +224,9 @@ Sequential Model:
 - Optimizer: Adam
 - Loss function: Categorical Crossentropy
 
-The second model (PyTorch, `tools/train.py`): four blocks of two 3×3 convolutions (24, 48, 96, and 128 filters, with batch normalisation and ReLU), each followed by 2×2 max pooling, then the average of every feature map, dropout (0.3), and 9 outputs. It is trained with AdamW, a one-cycle learning rate, and class sampling by the square root of their frequency.
+The second model (PyTorch, `tools/train.py`): two 64×64 maps as input (the shares of passing and of failing dies), four pairs of 3×3 convolutions (32, 64, 96, and 160 filters, with batch normalisation and ReLU) with 2×2 max pooling between the pairs, then the average of every feature map, dropout (0.3), and 9 outputs. It is trained with AdamW, a one-cycle learning rate, slightly softened labels, and class sampling by the square root of their frequency.
 
-* **Note on Input Size**:  While the exploratory phase and initial training (as seen in `main.ipynb`) experimented with **64x64** resolution for efficiency, the final deployed model architecture has been optimized for **96x96** resolution to capture finer details of defect patterns.
+* **Note on Input Size**:  While the exploratory phase and initial training (as seen in `main.ipynb`) experimented with **64x64** resolution for efficiency, the first model's final architecture has been optimized for **96x96** resolution to capture finer details of defect patterns.
 
 ---
 
@@ -237,8 +246,10 @@ jupyter notebook
 ### Training the second model
 
 ```bash
-python tools/train.py --epochs 24     # about an hour on an Apple laptop
-python tools/export_weights.py model/wafer_defect_model_v2.pt
+python tools/train.py prepare         # once: read the dataset
+python tools/train.py train           # about 25 minutes on an Apple M4
+python tools/train.py test            # the numbers above
+python tools/export_weights.py        # the network of the page
 python tools/pick_real_wafers.py      # the real wafers of the page
 ```
 

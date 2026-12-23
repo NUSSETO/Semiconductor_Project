@@ -10,14 +10,14 @@
   "Scratch",
   "none"
  ],
- "defects_only_accuracy": 0.8286,
- "defects_only_macro_f1": 0.8286,
- "all_accuracy": 0.8993,
- "all_macro_f1": 0.7887,
- "defects_found": 0.7943,
- "normals_kept": 0.9812,
+ "defects_only_accuracy": 0.8897,
+ "defects_only_macro_f1": 0.8789,
+ "all_accuracy": 0.9715,
+ "all_macro_f1": 0.8023,
+ "defects_found": 0.9064,
+ "normals_kept": 0.9824,
  "tested": {
-  "defects": 7894,
-  "normal": 20000
+  "defects": 3120,
+  "normal": 44492
  }
 }
