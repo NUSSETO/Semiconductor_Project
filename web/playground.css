@@ -54,60 +54,42 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f5f7fa;
-  --surface: #ffffff;
-  --surface-subtle: #edf1f6;
-  --border: #cfd7e0;
-  --border-strong: #8794a3;
-  --text: #161f29;
-  --text-muted: #4b5866;
-  --accent: #1c5da6;
-  --accent-hover: #164b87;
-  --accent-text: #ffffff;
-  --accent-soft: #e5effa;
+  --bg: var(--look-bg);
+  --surface: var(--look-card);
+  --surface-subtle: var(--look-soft);
+  --border: var(--look-line);
+  --border-strong: var(--look-line-strong);
+  --text: var(--look-text);
+  --text-muted: var(--look-quiet);
+  --accent: var(--look-accent);
+  --accent-hover: color-mix(in srgb, var(--look-accent) 88%, var(--look-text));
+  --accent-text: var(--look-on-accent);
+  --accent-soft: var(--look-accent-soft);
   --bar-track: #e4eaf1;
   --bar-fill: #6d8ead;
   --bar-top: #1c5da6;
-  --right-bg: #e7f5ec;
-  --right-text: #125c2c;
-  --right-border: #87c49b;
-  --wrong-bg: #fdeaea;
-  --wrong-text: #991b1b;
-  --wrong-border: #e39898;
+  --right-bg: var(--look-good-soft);
+  --right-text: var(--look-good);
+  --right-border: color-mix(in srgb, var(--look-good) 35%, var(--look-good-soft));
+  --wrong-bg: var(--look-bad-soft);
+  --wrong-text: var(--look-bad);
+  --wrong-border: color-mix(in srgb, var(--look-bad) 35%, var(--look-bad-soft));
   --swatch-good: #b5cde0;
   --swatch-defect: #d55e00;
   --swatch-heat: #b83280;
-  --focus: #1c5da6;
-  --radius: 8px;
-  --radius-sm: 6px;
+  --focus: var(--look-accent);
+  --radius: var(--look-radius);
+  --radius-sm: var(--look-radius-small);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #11161d;
-    --surface: #18202a;
-    --surface-subtle: #212b38;
-    --border: #313e4f;
-    --border-strong: #5a6c82;
-    --text: #edf2f7;
-    --text-muted: #a3b1c2;
-    --accent: #60a5fa;
-    --accent-hover: #7cb6fb;
-    --accent-text: #0c141d;
-    --accent-soft: #1d3147;
     --bar-track: #253140;
     --bar-fill: #51708f;
     --bar-top: #60a5fa;
-    --right-bg: #133122;
-    --right-text: #8ce0a8;
-    --right-border: #2c6d47;
-    --wrong-bg: #3b191c;
-    --wrong-text: #f5a3a3;
-    --wrong-border: #873a3f;
     --swatch-good: #33506b;
     --swatch-defect: #ff881a;
     --swatch-heat: #e5c63c;
-    --focus: #7cb6fb;
   }
 }
 
@@ -123,7 +105,7 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--look-font);
   line-height: 1.45;
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
@@ -178,7 +160,7 @@ main {
 
 .site-header h1 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -192,7 +174,7 @@ main {
 
 .mode-switch {
   display: inline-flex;
-  background: var(--surface-subtle);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 3px;
@@ -213,10 +195,11 @@ main {
 }
 
 .mode-btn:hover {
-  background: var(--surface);
+  background: var(--surface-subtle);
 }
 
-.mode-btn[aria-pressed="true"] {
+.mode-btn[aria-pressed="true"],
+.mode-btn[aria-pressed="true"]:hover {
   background: var(--accent);
   color: var(--accent-text);
 }
@@ -237,13 +220,14 @@ main {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--look-shadow);
   padding: 14px;
   min-width: 0;
 }
 
 .panel-title {
   margin: 0 0 10px;
-  font-size: 1rem;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -368,7 +352,7 @@ main {
 .example-btn,
 .choice-btn {
   border: 1px solid var(--border);
-  background: var(--surface-subtle);
+  background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-sm);
   padding: 6px 10px;
@@ -382,13 +366,21 @@ main {
 .example-btn:hover:not(:disabled),
 .choice-btn:hover:not(:disabled) {
   border-color: var(--border-strong);
-  background: var(--surface);
+  background: var(--surface-subtle);
 }
 
-.tool-btn[aria-pressed="true"] {
+.tool-btn[aria-pressed="true"],
+.tool-btn[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
+}
+
+.size-btn[aria-pressed="true"],
+.size-btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .tool-btn:disabled,
@@ -548,7 +540,7 @@ main {
   width: 40px;
   height: 22px;
   border-radius: 999px;
-  background: var(--bar-track);
+  background: var(--surface-subtle);
   border: 1px solid var(--border-strong);
   display: inline-flex;
   align-items: center;
@@ -682,7 +674,7 @@ main {
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  background: var(--surface);
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
   font-size: 0.78rem;
   font-weight: 700;
