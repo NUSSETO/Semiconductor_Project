@@ -11,7 +11,7 @@
     <header class="site-header">
       <div class="header-text">
         <h1>Wafer Defect Playground</h1>
-        <p class="subtitle">Draw defects on a wafer and see what the trained network says.</p>
+        <p class="subtitle">Draw defects on a wafer and see which pattern the model recognises.</p>
       </div>
       <div class="mode-switch" role="group" aria-label="Mode" id="mode-switch">
         <button type="button" class="mode-btn" id="mode-draw-btn" data-mode="draw" aria-pressed="true">Draw</button>
@@ -73,7 +73,7 @@
             <label class="switch-label" for="heat-toggle">
               <input type="checkbox" role="switch" id="heat-toggle" class="switch-input">
               <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              <span class="switch-text">Show what it looked at</span>
+              <span class="switch-text">Show where it looked</span>
             </label>
           </div>
         </div>
@@ -154,7 +154,14 @@
     </main>
 
     <footer class="site-footer">
-      <p>The network was trained on real wafers (WM-811K dataset). On 3,120 defective ones from production lots it had never seen, it picks the right one of the eight patterns 89% of the time. When "normal" is allowed as an answer, it takes 8% of them for normal wafers. It also names further patterns on the same wafer; on two or three real wafers laid over each other, it names every pattern and no other in 23% of the cases. The real wafers shown here come from that same test; the examples are drawn by the page.</p>
+      <details>
+        <summary>On real wafers it had never seen, the model names the right pattern 89% of the time.</summary>
+        <ul>
+          <li>Tested on 3,120 defective wafers with one of the eight patterns (WM-811K dataset).</li>
+          <li>It takes 8% of them for normal wafers.</li>
+          <li>With two or three wafers laid over each other, it names every pattern and no other in 23% of the cases.</li>
+        </ul>
+      </details>
     </footer>
   </div>
 

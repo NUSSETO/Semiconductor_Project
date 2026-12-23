@@ -219,18 +219,18 @@ main {
 
 @media (min-width: 720px) {
   .draw-layout {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto 1fr;
     grid-template-areas:
       "stage result"
-      "examples result";
+      "stage examples";
     gap: 16px;
   }
 }
 
 /* Wafer canvas */
 .canvas-wrap {
-  width: min(100%, 400px, max(210px, 56vh));
+  width: min(100%, 480px, max(210px, 56vh));
   aspect-ratio: 1 / 1;
   margin: 0 auto;
 }
@@ -831,6 +831,15 @@ main {
 
 .site-footer p {
   margin: 0;
+}
+
+.site-footer summary {
+  cursor: pointer;
+}
+
+.site-footer ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {
