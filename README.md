@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/python-3.11+-blue.svg)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.10+-orange.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Accuracy](https://img.shields.io/badge/accuracy-94%25-brightgreen.svg)
+![Accuracy](https://img.shields.io/badge/test_accuracy-78%25-blue.svg)
 
 An automated defect classification system for semiconductor wafer maps using Convolutional Neural Networks (CNN) to identify and categorize spatial defect patterns.
 
@@ -118,8 +118,8 @@ pip install -r requirements.txt
 ![Resize Example](img/Resize_example.png)
 
 - Resize wafer maps to standardized dimensions (64×64 and 96x96 for comparative analysis)
-- Apply denoising techniques
-- Handle class imbalance
+- One-hot encode the three die states (background, good, defective)
+- Handle class imbalance with class weights
 
 ### 3. **Model Architecture**
 Design and train CNN tailored for spatial pattern recognition:
@@ -154,9 +154,12 @@ Investigate model performance through confusion matrices:
 
 | Metric | Value |
 |--------|-------|
-| **Overall Accuracy** | ~78% |
+| **Test Accuracy** | 78% (7,894 wafer maps from the dataset's own `Test` split) |
+| **Macro F1** | 0.76 (weakest class: Scratch, 0.60) |
 | **Training Time** | ~28 minutes |
 | **Model Size** | ~19 MB |
+
+> The model is trained and tested only on wafer maps that have a defect, so it always answers with one of the 8 defect patterns. It does not detect the normal class (`None`).
 
 ### Training History
 ![Training History](img/Training_history.png)
@@ -208,8 +211,10 @@ jupyter notebook
 ### Quick Start Example
 
 ```python
-# Load the trained model
+import numpy as np
 from tensorflow.keras.models import load_model
+
+# Load the trained model
 
 # Option 1: Load the modern Keras format (Recommended)
 model = load_model('model/wafer_defect_model.keras')
