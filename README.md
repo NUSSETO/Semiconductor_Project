@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/python-3.11+-blue.svg)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.10+-orange.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Accuracy](https://img.shields.io/badge/test_accuracy-78%25-blue.svg)
+![Accuracy](https://img.shields.io/badge/accuracy-78%25-brightgreen.svg)
 
 An automated defect classification system for semiconductor wafer maps using Convolutional Neural Networks (CNN) to identify and categorize spatial defect patterns.
 
@@ -155,6 +155,7 @@ Investigate model performance through confusion matrices:
 | Metric | Value |
 |--------|-------|
 | **Test Accuracy** | 78% (7,894 wafer maps from the dataset's own `Test` split) |
+| **Macro Recall** | 0.79 |
 | **Macro F1** | 0.76 (weakest class: Scratch, 0.60) |
 | **Training Time** | ~28 minutes |
 | **Model Size** | ~19 MB |
