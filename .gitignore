@@ -36,6 +36,7 @@ checkpoints/
 !model/wafer_defect_model.h5
 !model/wafer_defect_model.keras
 !model/wafer_defect_model_v2.pt
+!model/wafer_defect_model_v3.pt
 
 # TensorFlow
 *.tfrecord
