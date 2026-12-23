@@ -80,13 +80,18 @@ def resize(wafer):
     return wafer[np.ix_(rows, cols)].astype(np.uint8)
 
 
-def prepare():
+def load_table():
+    """Every labelled wafer: its map, lot, kind and part (Training or Test)."""
     with open(SOURCE, "rb") as handle:
         table = OnlyData(handle, encoding="latin1").load()
     table = pd.DataFrame({"map": table["waferMap"], "lot": table["lotName"],
                           "kind": table["failureType"].map(first),
                           "part": table["trianTestLabel"].map(first)})
-    table = table[table["kind"].isin(CLASSES) & table["part"].isin(["Training", "Test"])]
+    return table[table["kind"].isin(CLASSES) & table["part"].isin(["Training", "Test"])]
+
+
+def prepare():
+    table = load_table()
     normal_tests = table.index[(table["kind"] == "none") & (table["part"] == "Test")]
     extra = max(0, len(normal_tests) - TEST_NORMALS)
     table = table.drop(np.random.default_rng(2026).choice(normal_tests, extra, replace=False))

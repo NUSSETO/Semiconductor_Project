@@ -569,6 +569,43 @@ main {
   gap: 8px;
 }
 
+.source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.source-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 16px;
+}
+
+.source-btn strong {
+  font-size: 1.1rem;
+}
+
+.source-btn span {
+  color: var(--text-muted);
+}
+
+.real-btn {
+  width: 100%;
+  margin-top: 8px;
+}
+
+#example-note {
+  margin: 10px 0 0;
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .choice-btn {
   display: flex;
   align-items: center;

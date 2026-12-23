@@ -1,14 +1,14 @@
-// The trained network (model/wafer_defect_model.keras) in plain JavaScript:
-// four 'same' convolutions with ReLU and 2x2 max pooling, then two dense layers.
-(function (root) {
+// The trained network in plain JavaScript. weights.js describes its shape:
+// convs: [kernel, inputs, filters, 1 when a 2x2 max pooling follows], all 'same' with ReLU
+// hidden: size of the dense layer before the answer, or 0 for an average over the map
+function waferNetwork(root) {
     'use strict';
 
-    const CLASSES = ['Center', 'Donut', 'Edge-Loc', 'Edge-Ring', 'Loc', 'Near-full', 'Random', 'Scratch'];
+    const { classes: CLASSES, convs: CONVS, hidden: HIDDEN, weights: WEIGHTS } = root.WAFER_MODEL;
     const SIZE = 96;
-    const HEAT = 6;
-    const CONVS = [[5, 3, 32], [3, 32, 64], [3, 64, 128], [3, 128, 256]];  // kernel, inputs, filters
-    const FEATURES = HEAT * HEAT * 256;
-    const HIDDEN = 128;
+    const HEAT = SIZE / 2 ** CONVS.filter(conv => conv[3]).length;
+    const CHANNELS = CONVS[CONVS.length - 1][2];
+    const LAST = HIDDEN || CHANNELS;    // inputs of the answer layer
     let layers = null;
 
     function halfToFloat(h) {
@@ -19,7 +19,7 @@
     }
 
     function load() {
-        const raw = atob(root.WAFER_WEIGHTS);
+        const raw = atob(WEIGHTS);
         const values = new Float32Array(raw.length / 2);
         for (let i = 0; i < values.length; i++) {
             values[i] = halfToFloat(raw.charCodeAt(2 * i) | (raw.charCodeAt(2 * i + 1) << 8));
@@ -27,11 +27,11 @@
         let at = 0;
         const take = count => values.subarray(at, at += count);
         layers = {
-            convs: CONVS.map(([k, inputs, filters]) => ({
-                k, inputs, filters, weights: take(k * k * inputs * filters), bias: take(filters),
+            convs: CONVS.map(([k, inputs, filters, pooled]) => ({
+                k, inputs, filters, pooled, weights: take(k * k * inputs * filters), bias: take(filters),
             })),
-            dense: take(FEATURES * HIDDEN), denseBias: take(HIDDEN),
-            out: take(HIDDEN * CLASSES.length), outBias: take(CLASSES.length),
+            dense: take(HEAT * HEAT * CHANNELS * HIDDEN), denseBias: take(HIDDEN),
+            out: take(LAST * CLASSES.length), outBias: take(CLASSES.length),
         };
         if (at !== values.length) throw new Error('Unexpected number of weights');
     }
@@ -100,12 +100,18 @@
         return output;
     }
 
-    // How much each of the 6 x 6 regions raised the score of the top answer
+    function average(features) {
+        const output = new Float32Array(CHANNELS);
+        for (let i = 0; i < features.length; i++) output[i % CHANNELS] += features[i] / (HEAT * HEAT);
+        return output;
+    }
+
+    // How much each region of the last map raised the score of the top answer
     // compared with the other classes (features times their exact gradient).
-    function heatMap(features, hidden, top) {
-        const pull = new Float32Array(HIDDEN);
-        for (let j = 0; j < HIDDEN; j++) {
-            if (hidden[j] <= 0) continue;
+    function heatMap(features, last, top) {
+        const pull = new Float32Array(LAST);
+        for (let j = 0; j < LAST; j++) {
+            if (last[j] <= 0) continue;
             let mean = 0;
             for (let c = 0; c < CLASSES.length; c++) mean += layers.out[j * CLASSES.length + c] / CLASSES.length;
             pull[j] = layers.out[j * CLASSES.length + top] - mean;
@@ -113,9 +119,9 @@
         const heat = new Float32Array(HEAT * HEAT);
         for (let i = 0; i < features.length; i++) {
             if (features[i] === 0) continue;
-            let gradient = 0;
+            let gradient = HIDDEN ? 0 : pull[i % CHANNELS];
             for (let j = 0; j < HIDDEN; j++) gradient += pull[j] * layers.dense[i * HIDDEN + j];
-            heat[Math.floor(i / 256)] += features[i] * gradient;
+            heat[Math.floor(i / CHANNELS)] += features[i] * gradient;
         }
         const most = Math.max(...heat);
         return heat.map(value => most > 0 ? Math.max(0, value) / most : 0);
@@ -126,17 +132,48 @@
         let data = toInput(wafer);
         let size = SIZE;
         for (const layer of layers.convs) {
-            data = pool(convolve(data, size, layer), size, layer.filters);
+            data = convolve(data, size, layer);
+            if (!layer.pooled) continue;
+            data = pool(data, size, layer.filters);
             size >>= 1;
         }
-        const hidden = dense(data, layers.dense, layers.denseBias).map(value => Math.max(0, value));
-        const scores = dense(hidden, layers.out, layers.outBias);
+        const last = HIDDEN ? dense(data, layers.dense, layers.denseBias).map(value => Math.max(0, value)) : average(data);
+        const scores = dense(last, layers.out, layers.outBias);
         const highest = Math.max(...scores);
         const powers = scores.map(score => Math.exp(score - highest));
         const total = powers.reduce((sum, value) => sum + value, 0);
         const top = scores.indexOf(highest);
-        return { probs: powers.map(value => value / total), top, heat: heatMap(data, hidden, top) };
+        return { probs: powers.map(value => value / total), top, heat: heatMap(data, last, top) };
     }
 
     root.WaferModel = { CLASSES, predict };
+}
+
+(function (page) {
+    'use strict';
+
+    waferNetwork(page);
+
+    // One answer takes about 0.2 seconds, too long to stop the page while someone draws,
+    // so predictLater asks a copy of the network in a worker. done(prediction), or done(null) when it failed.
+    const waiting = [];
+    let worker = null;
+
+    function startWorker() {
+        const code = `${waferNetwork}; onmessage = event => {
+            if (self.WaferModel) return postMessage(WaferModel.predict(event.data));
+            self.WAFER_MODEL = event.data;
+            waferNetwork(self);
+        };`;
+        worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+        worker.onmessage = event => waiting.shift()(event.data);
+        worker.onerror = () => waiting.shift()(null);
+        worker.postMessage(page.WAFER_MODEL);
+    }
+
+    page.WaferModel.predictLater = function (wafer, done) {
+        if (!worker) startWorker();
+        waiting.push(done);
+        worker.postMessage(wafer);
+    };
 })(typeof window === 'undefined' ? globalThis : window);

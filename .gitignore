@@ -2,6 +2,7 @@
 *.pkl
 *.pickle
 LSWMD.pkl
+data/prepared_96.npz
 
 # Jupyter Notebook
 .ipynb_checkpoints/
@@ -32,6 +33,7 @@ checkpoints/
 # Exception: Keep our trained models for GitHub
 !model/wafer_defect_model.h5
 !model/wafer_defect_model.keras
+!model/wafer_defect_model_v2.pt
 
 # TensorFlow
 *.tfrecord

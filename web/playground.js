@@ -9,8 +9,8 @@
   var HEAT_UPSCALE = 60;
   var THUMB_CSS_SIZE = 64;
 
-  var EMPTY_MESSAGE =
-    "Draw something first. The network was trained only on wafers with defects.";
+  var EMPTY_MESSAGE = "Draw something first.";
+  var NORMAL = "none";  // the dataset's name for a wafer without a pattern
 
   var PATTERN_HINTS = {
     Center: "a cluster in the middle",
@@ -20,7 +20,8 @@
     Loc: "a cluster away from the middle and the edge",
     "Near-full": "almost every die fails",
     Random: "scattered everywhere",
-    Scratch: "a thin line"
+    Scratch: "a thin line",
+    none: "a few stray defects, no pattern"
   };
 
   var darkModeQuery = window.matchMedia
@@ -29,6 +30,7 @@
 
   var dom = {};
   var classes = [];
+  var defects = [];     // the classes with a pattern, used by the game and the examples
   var currentMode = "draw";
   var probRows = [];
   var choiceButtons = [];
@@ -49,16 +51,18 @@
     predictTimerId: null,
     predictFrameId: null,
     lastPredictEndTime: 0,
+    isAsking: false,        // waiting for the network's answer
     dirtySincePredict: false
   };
 
   var gameState = {
-    initialized: false,
     sequence: [],
     roundIndex: 0,
     userScore: 0,
     modelScore: 0,
-    phase: "playing",
+    phase: "start",     // start, playing, revealed, summary
+    source: "",         // real or made
+    deck: [],           // shuffled real wafers that this game has not shown yet
     currentWafer: null,
     currentTrueClass: "",
     currentModelPred: null,
@@ -102,6 +106,11 @@
     dom.heatToggle = document.getElementById("heat-toggle");
 
     dom.gameView = document.getElementById("game-view");
+    dom.btnReal = document.getElementById("btn-real");
+    dom.exampleNote = document.getElementById("example-note");
+    dom.gameStartArea = document.getElementById("game-start-area");
+    dom.gameKeyHint = document.getElementById("game-key-hint");
+    dom.gameSourceBtn = document.getElementById("game-source-btn");
     dom.gamePlayArea = document.getElementById("game-play-area");
     dom.gameSummaryArea = document.getElementById("game-summary-area");
     dom.gameRoundLabel = document.getElementById("game-round-label");
@@ -197,6 +206,10 @@
 
   function formatPercent(prob) {
     return Math.round(clamp01(prob) * 100) + "%";
+  }
+
+  function labelOf(name) {
+    return name === NORMAL ? "Normal" : name;
   }
 
   function normalizePrediction(raw) {
@@ -572,6 +585,7 @@
   }
 
   function pushUndo(snapshot) {
+    dom.exampleNote.hidden = true;
     drawState.undoStack.push(snapshot);
     if (drawState.undoStack.length > MAX_UNDO) {
       drawState.undoStack.shift();
@@ -610,7 +624,7 @@
 
     dom.drawMessage.hidden = true;
     dom.topPrediction.hidden = false;
-    dom.topClassName.textContent = classes[pred.top];
+    dom.topClassName.textContent = labelOf(classes[pred.top]);
     dom.topClassProb.textContent = formatPercent(pred.probs[pred.top]);
     updateProbBars(pred);
   }
@@ -644,19 +658,29 @@
       return;
     }
 
-    drawState.dirtySincePredict = false;
-    try {
-      var raw = window.WaferModel.predict(drawState.wafer);
-      drawState.prediction = normalizePrediction(raw);
-      drawState.error = "";
-    } catch (err) {
-      drawState.prediction = null;
-      drawState.error = "The model could not evaluate this wafer.";
+    // One question at a time; what changed meanwhile is asked about when the answer is back.
+    if (drawState.isAsking) {
+      return;
     }
+    drawState.isAsking = true;
+    drawState.dirtySincePredict = false;
+    window.WaferModel.predictLater(drawState.wafer, showDrawAnswer);
+  }
+
+  function showDrawAnswer(raw) {
+    drawState.isAsking = false;
     drawState.lastPredictEndTime = performance.now();
+    if (countDefects(drawState.wafer) === 0) {
+      return;     // cleared while the network was thinking
+    }
+    drawState.prediction = raw ? normalizePrediction(raw) : null;
+    drawState.error = raw ? "" : "The model could not evaluate this wafer.";
     renderDrawResult();
     if (drawState.showHeat) {
       redrawDrawCanvas();
+    }
+    if (drawState.dirtySincePredict) {
+      scheduleDrawPredict(!drawState.isDrawing);
     }
   }
 
@@ -849,6 +873,7 @@
     if (!drawState.undoStack.length) {
       return;
     }
+    dom.exampleNote.hidden = true;
     drawState.wafer = drawState.undoStack.pop();
     dom.btnUndo.disabled = drawState.undoStack.length === 0;
     redrawDrawCanvas();
@@ -888,27 +913,56 @@
       renderDrawResult();
       return;
     }
-    if (drawState.wafer) {
-      pushUndo(cloneWafer(drawState.wafer));
-    }
-    drawState.wafer = nextWafer;
+    showExample(nextWafer, "");
+  }
+
+  function loadRealWafer() {
+    var entry = window.REAL_WAFERS[Math.floor(Math.random() * window.REAL_WAFERS.length)];
+    showExample(unpackWafer(entry), "Its label in the dataset: " + labelOf(entry[0]) + ".");
+  }
+
+  function showExample(wafer, note) {
+    pushUndo(cloneWafer(drawState.wafer));
+    drawState.wafer = wafer;
+    dom.exampleNote.textContent = note;
+    dom.exampleNote.hidden = !note;
     redrawDrawCanvas();
     scheduleDrawPredict(true);
   }
 
-  function buildRoundSequence() {
-    // Include each class twice and take the first 10 so no class appears more than twice.
-    var pool = [];
-    for (var i = 0; i < classes.length; i++) {
-      pool.push(classes[i], classes[i]);
-    }
+  function shuffled(list) {
+    var pool = list.slice();
     for (var j = pool.length - 1; j > 0; j--) {
       var k = Math.floor(Math.random() * (j + 1));
       var tmp = pool[j];
       pool[j] = pool[k];
       pool[k] = tmp;
     }
-    return pool.slice(0, TOTAL_ROUNDS);
+    return pool;
+  }
+
+  // Only real wafers can be normal: the made-up ones always show a pattern.
+  function gameClasses() {
+    return gameState.source === "real" ? classes : defects;
+  }
+
+  function unpackWafer(entry) {
+    var packed = atob(entry[3]);
+    var cells = new Uint8Array(entry[1] * entry[2]);
+    for (var i = 0; i < cells.length; i++) {
+      cells[i] = Math.floor(packed.charCodeAt(Math.floor(i / 5)) / Math.pow(3, 4 - i % 5)) % 3;
+    }
+    return { rows: entry[1], cols: entry[2], cells: cells };
+  }
+
+  function makeRoundWafer(kind, index) {
+    if (gameState.source === "made") {
+      return window.WaferPatterns.make(kind, index / (TOTAL_ROUNDS - 1));
+    }
+    var at = gameState.deck.findIndex(function (entry) {
+      return entry[0] === kind;
+    });
+    return unpackWafer(gameState.deck.splice(at, 1)[0]);
   }
 
   function cancelPendingGamePredict() {
@@ -918,6 +972,16 @@
     }
   }
 
+  // The network has to pick from the same answers as the player.
+  function amongChoices(pred) {
+    var count = gameClasses().length;
+    var probs = pred.probs.slice(0, count);
+    var total = probs.reduce(function (sum, value) { return sum + value; }, 0);
+    pred.probs = probs.map(function (value) { return value / total; });
+    pred.top = pred.probs.indexOf(Math.max.apply(null, pred.probs));
+    return pred;
+  }
+
   function computeGameModelPrediction() {
     cancelPendingGamePredict();
     if (gameState.currentModelPred || gameState.currentModelError) {
@@ -925,7 +989,7 @@
     }
     try {
       var raw = window.WaferModel.predict(gameState.currentWafer);
-      gameState.currentModelPred = normalizePrediction(raw);
+      gameState.currentModelPred = amongChoices(normalizePrediction(raw));
     } catch (err) {
       gameState.currentModelError = "The model could not evaluate this wafer.";
     }
@@ -955,10 +1019,7 @@
     gameState.currentModelError = "";
 
     try {
-      var wafer = window.WaferPatterns.make(
-        gameState.currentTrueClass,
-        index / (TOTAL_ROUNDS - 1)
-      );
+      var wafer = makeRoundWafer(gameState.currentTrueClass, index);
       if (!isValidWafer(wafer)) {
         throw new Error("Invalid round wafer");
       }
@@ -968,6 +1029,7 @@
       return;
     }
 
+    dom.gameStartArea.hidden = true;
     dom.gamePlayArea.hidden = false;
     dom.gameSummaryArea.hidden = true;
     dom.gameFeedback.hidden = true;
@@ -982,9 +1044,30 @@
     gameState.pendingPredTimerId = setTimeout(computeGameModelPrediction, 120);
   }
 
+  function showGameStart() {
+    gameState.phase = "start";
+    dom.gameStartArea.hidden = false;
+    dom.gamePlayArea.hidden = true;
+    dom.gameSummaryArea.hidden = true;
+  }
+
+  function chooseSource(source) {
+    gameState.source = source;
+    var count = gameClasses().length;
+    for (var i = 0; i < choiceButtons.length; i++) {
+      choiceButtons[i].hidden = i >= count;
+    }
+    dom.gameKeyHint.textContent =
+      (source === "real" ? "Real wafers, some hard to call. " : "Fainter every round. ") +
+      "Keys 1 to " + count + " answer, Enter goes on.";
+    startNewGame();
+  }
+
   function startNewGame() {
-    gameState.initialized = true;
-    gameState.sequence = buildRoundSequence();
+    // Each class twice, then the first 10: no class appears more than twice.
+    var kinds = gameClasses();
+    gameState.sequence = shuffled(kinds.concat(kinds)).slice(0, TOTAL_ROUNDS);
+    gameState.deck = shuffled(window.REAL_WAFERS);
     gameState.userScore = 0;
     gameState.modelScore = 0;
     gameState.history = [];
@@ -1024,7 +1107,7 @@
     var modelRight = false;
 
     if (gameState.currentModelPred) {
-      modelClass = classes[gameState.currentModelPred.top];
+      modelClass = labelOf(classes[gameState.currentModelPred.top]);
       modelPct = formatPercent(
         gameState.currentModelPred.probs[gameState.currentModelPred.top]
       );
@@ -1060,9 +1143,9 @@
     }
 
     dom.gameFeedback.textContent = "";
-    dom.gameFeedback.appendChild(createFeedbackRow("Right answer", trueClass));
+    dom.gameFeedback.appendChild(createFeedbackRow("Right answer", labelOf(trueClass)));
     dom.gameFeedback.appendChild(
-      createFeedbackRow("Your answer", chosenClass, userRight)
+      createFeedbackRow("Your answer", labelOf(chosenClass), userRight)
     );
 
     if (gameState.currentModelError) {
@@ -1113,7 +1196,7 @@
       thumb.className = "summary-thumb";
       thumb.setAttribute(
         "aria-label",
-        "Round " + entry.round + " wafer, " + entry.trueClass
+        "Round " + entry.round + " wafer, " + labelOf(entry.trueClass)
       );
       li.appendChild(thumb);
 
@@ -1122,11 +1205,11 @@
 
       var title = document.createElement("div");
       title.className = "summary-round-title";
-      title.textContent = "Round " + entry.round + ": " + entry.trueClass;
+      title.textContent = "Round " + entry.round + ": " + labelOf(entry.trueClass);
       details.appendChild(title);
 
       details.appendChild(
-        createSummaryRow("You", entry.userClass, entry.userRight)
+        createSummaryRow("You", labelOf(entry.userClass), entry.userRight)
       );
 
       if (entry.modelError) {
@@ -1187,9 +1270,7 @@
       }
     } else {
       cancelDrawPredict();
-      if (!gameState.initialized) {
-        startNewGame();
-      } else if (gameState.phase !== "summary") {
+      if (gameState.phase === "playing" || gameState.phase === "revealed") {
         drawWaferToCanvas(dom.gameCanvas, gameState.currentWafer, null);
       }
     }
@@ -1211,7 +1292,7 @@
 
       var label = document.createElement("span");
       label.className = "prob-name";
-      label.textContent = name;
+      label.textContent = labelOf(name);
 
       var track = document.createElement("div");
       track.className = "prob-track";
@@ -1231,12 +1312,14 @@
       dom.probList.appendChild(li);
       probRows.push({ item: li, fill: fill, pct: pct });
 
-      var exBtn = document.createElement("button");
-      exBtn.type = "button";
-      exBtn.className = "example-btn";
-      exBtn.textContent = name;
-      exBtn.setAttribute("data-class", name);
-      dom.exampleGrid.appendChild(exBtn);
+      if (name !== NORMAL) {
+        var exBtn = document.createElement("button");
+        exBtn.type = "button";
+        exBtn.className = "example-btn";
+        exBtn.textContent = name;
+        exBtn.setAttribute("data-class", name);
+        dom.exampleGrid.appendChild(exBtn);
+      }
 
       var choiceBtn = document.createElement("button");
       choiceBtn.type = "button";
@@ -1249,7 +1332,7 @@
       keyBadge.textContent = String(i + 1);
 
       var choiceName = document.createElement("span");
-      choiceName.textContent = name;
+      choiceName.textContent = labelOf(name);
 
       choiceBtn.appendChild(keyBadge);
       choiceBtn.appendChild(choiceName);
@@ -1257,7 +1340,7 @@
       choiceButtons.push(choiceBtn);
 
       var dt = document.createElement("dt");
-      dt.textContent = name;
+      dt.textContent = labelOf(name);
       var dd = document.createElement("dd");
       dd.textContent = PATTERN_HINTS[name] || "";
       dom.patternGuideList.appendChild(dt);
@@ -1283,9 +1366,9 @@
       return;
     }
 
-    if (gameState.phase === "playing" && event.key >= "1" && event.key <= "8") {
+    if (gameState.phase === "playing" && event.key >= "1" && event.key <= "9") {
       var idx = Number(event.key) - 1;
-      if (idx >= 0 && idx < classes.length) {
+      if (idx < gameClasses().length) {
         event.preventDefault();
         submitPlayerGuess(classes[idx]);
       }
@@ -1358,6 +1441,14 @@
 
     dom.gameNextBtn.addEventListener("click", advanceGameRound);
     dom.gameReplayBtn.addEventListener("click", startNewGame);
+    dom.gameSourceBtn.addEventListener("click", showGameStart);
+    dom.gameStartArea.addEventListener("click", function (event) {
+      var btn = event.target.closest(".source-btn");
+      if (btn) {
+        chooseSource(btn.getAttribute("data-source"));
+      }
+    });
+    dom.btnReal.addEventListener("click", loadRealWafer);
 
     document.addEventListener("keydown", handleKeyDown);
 
@@ -1397,6 +1488,9 @@
     }
 
     classes = window.WaferModel.CLASSES.slice();
+    defects = classes.filter(function (name) {
+      return name !== NORMAL;
+    });
     buildDynamicUI();
     bindEvents();
 
