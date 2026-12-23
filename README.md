@@ -7,6 +7,16 @@
 
 An automated defect classification system for semiconductor wafer maps using Convolutional Neural Networks (CNN) to identify and categorize spatial defect patterns.
 
+## 🖐️ Try it
+
+Double-click `playground.html`. Nothing to install and no server: the trained network runs in the browser.
+
+- **Draw**: paint defects on a wafer and watch the answer change.
+- **You vs the model**: name the pattern on ten wafers, each fainter than the last, and compare your score with the network's.
+
+The wafers on this page are generated (`web/patterns.js`), not taken from WM-811K, so scores there say nothing about the accuracy reported below.
+After training a new model, run `python tools/export_weights.py` to update the page.
+
 ## 📋 Table of Contents
 - [Overview](#overview)
 - [Business Value](#business-value)

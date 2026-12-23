@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wafer Defect Playground</title>
+  <link rel="stylesheet" href="web/playground.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="header-text">
+        <h1>Wafer Defect Playground</h1>
+        <p class="subtitle">Draw defects on a wafer and see what the trained network says.</p>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Mode" id="mode-switch">
+        <button type="button" class="mode-btn" id="mode-draw-btn" data-mode="draw" aria-pressed="true">Draw</button>
+        <button type="button" class="mode-btn" id="mode-game-btn" data-mode="game" aria-pressed="false">You vs the model</button>
+      </div>
+    </header>
+
+    <main id="app-main">
+      <p class="fatal-error" id="fatal-error" role="alert" hidden></p>
+
+      <section id="draw-view" class="draw-layout" aria-label="Draw mode">
+        <div class="panel stage-panel">
+          <div class="canvas-wrap">
+            <canvas id="draw-canvas" class="wafer-canvas draw-canvas" aria-label="Wafer map drawing area"></canvas>
+          </div>
+
+          <div class="legend" aria-hidden="true">
+            <span class="legend-item"><span class="swatch swatch-good"></span>Good die</span>
+            <span class="legend-item"><span class="swatch swatch-defect"></span>Defect</span>
+            <span class="legend-item" id="heat-legend" hidden><span class="swatch swatch-heat"></span>Model focus</span>
+          </div>
+
+          <div class="toolbar" role="toolbar" aria-label="Drawing tools">
+            <div class="tool-group" role="group" aria-label="Tool">
+              <button type="button" class="tool-btn" id="tool-paint" data-tool="paint" aria-pressed="true">Paint</button>
+              <button type="button" class="tool-btn" id="tool-erase" data-tool="erase" aria-pressed="false">Erase</button>
+            </div>
+
+            <div class="tool-group" role="group" aria-label="Brush size">
+              <span class="tool-label" id="brush-size-label">Size</span>
+              <button type="button" class="tool-btn size-btn" data-size="1" aria-label="Brush size 1" aria-pressed="false">1</button>
+              <button type="button" class="tool-btn size-btn" data-size="2" aria-label="Brush size 2" aria-pressed="true">2</button>
+              <button type="button" class="tool-btn size-btn" data-size="4" aria-label="Brush size 4" aria-pressed="false">4</button>
+            </div>
+
+            <div class="tool-group" role="group" aria-label="Wafer actions">
+              <button type="button" class="tool-btn" id="btn-noise">Add noise</button>
+              <button type="button" class="tool-btn" id="btn-undo" disabled>Undo</button>
+              <button type="button" class="tool-btn" id="btn-clear">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel result-panel">
+          <h2 class="panel-title">The model says</h2>
+
+          <div class="prediction-head" id="draw-live-region" aria-live="polite" aria-atomic="true">
+            <p class="empty-message" id="draw-message">Draw something first. The network was trained only on wafers with defects.</p>
+            <div class="top-prediction" id="top-prediction" hidden>
+              <span class="top-class" id="top-class-name"></span>
+              <span class="top-prob" id="top-class-prob"></span>
+            </div>
+          </div>
+
+          <ul class="prob-list" id="prob-list" aria-label="Class probabilities"></ul>
+
+          <div class="heat-control">
+            <label class="switch-label" for="heat-toggle">
+              <input type="checkbox" role="switch" id="heat-toggle" class="switch-input">
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span class="switch-text">Show what it looked at</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel examples-panel">
+          <h2 class="panel-title">Start from an example</h2>
+          <div class="example-grid" id="example-grid" role="group" aria-label="Example defect patterns"></div>
+        </div>
+      </section>
+
+      <section id="game-view" class="game-layout" aria-label="You vs the model" hidden>
+        <div id="game-play-area" class="game-play-grid">
+          <div class="panel game-wafer-panel">
+            <div class="game-hud">
+              <span class="round-label" id="game-round-label">Round 1 of 10</span>
+              <span class="score-label" id="game-score-label">You 0 : 0 Model</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="game-canvas" class="wafer-canvas" aria-label="Current round wafer map"></canvas>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span class="legend-item"><span class="swatch swatch-good"></span>Good die</span>
+              <span class="legend-item"><span class="swatch swatch-defect"></span>Defect</span>
+            </div>
+          </div>
+
+          <div class="panel game-controls-panel">
+            <h2 class="panel-title">Pick the defect pattern</h2>
+            <p class="key-hint">Fainter every round. Keys 1 to 8 answer, Enter goes on.</p>
+
+            <div class="choice-grid" id="game-choices" role="group" aria-label="Pattern choices"></div>
+
+            <div class="round-feedback" id="game-feedback" aria-live="polite" aria-atomic="true" hidden></div>
+
+            <div class="game-actions">
+              <button type="button" class="primary-btn" id="game-next-btn" hidden>Next</button>
+            </div>
+
+            <details class="pattern-guide" id="pattern-guide">
+              <summary class="pattern-guide-summary">What do the patterns look like?</summary>
+              <dl class="pattern-guide-list" id="pattern-guide-list"></dl>
+            </details>
+          </div>
+        </div>
+
+        <div id="game-summary-area" class="panel summary-panel" hidden>
+          <div class="summary-header">
+            <div>
+              <h2 class="panel-title">Game over</h2>
+              <p class="summary-score" id="summary-score"></p>
+              <p class="summary-verdict" id="summary-verdict"></p>
+            </div>
+            <button type="button" class="primary-btn" id="game-replay-btn">Play again</button>
+          </div>
+          <ol class="summary-list" id="summary-list" aria-label="Round by round results"></ol>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>The wafers here are generated by the page, not real production data. The network was trained on the WM-811K dataset and reached 78% on its test split. It has no answer for a normal wafer.</p>
+    </footer>
+  </div>
+
+  <script src="web/weights.js"></script>
+  <script src="web/model.js"></script>
+  <script src="web/patterns.js"></script>
+  <script src="web/playground.js"></script>
+</body>
+</html>
