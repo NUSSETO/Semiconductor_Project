@@ -7,163 +7,145 @@
   <link rel="stylesheet" href="web/playground.css">
 </head>
 <body>
-  <div class="page">
-    <header class="site-header">
-      <div class="header-text">
-        <h1 data-say="pageTitle">Wafer Map</h1>
-        <p class="subtitle" data-say="subtitle">Draw defects on a wafer and see which pattern the model recognises.</p>
-      </div>
-      <div class="mode-switch" role="group" aria-label="Mode" data-say-label="ariaMode" id="mode-switch">
-        <button type="button" class="mode-btn" id="mode-draw-btn" data-mode="draw" aria-pressed="true" data-say="modeDraw">Draw</button>
-        <button type="button" class="mode-btn" id="mode-game-btn" data-mode="game" aria-pressed="false" data-say="modeGame">You vs the model</button>
-      </div>
-    </header>
+  <header class="look-top">
+    <h1 class="look-name" data-say="pageTitle">Wafer Map</h1>
+    <nav class="look-tabs" aria-label="Mode" data-say-label="ariaMode" id="mode-switch">
+      <button type="button" class="look-tab" id="mode-draw-btn" aria-pressed="true" data-say="modeDraw">Draw</button>
+      <button type="button" class="look-tab" id="mode-game-btn" aria-pressed="false" data-say="modeGame">You vs the model</button>
+    </nav>
+  </header>
 
-    <main id="app-main">
-      <p class="fatal-error" id="fatal-error" role="alert" hidden></p>
+  <main class="look-page" id="app-main">
+    <p class="fatal-error" id="fatal-error" role="alert" hidden></p>
 
-      <section id="draw-view" class="draw-layout" aria-label="Draw mode" data-say-label="ariaDrawMode">
-        <div class="panel stage-panel">
-          <div class="canvas-wrap">
-            <canvas id="draw-canvas" class="wafer-canvas draw-canvas" aria-label="Wafer map drawing area" data-say-label="ariaDrawCanvas"></canvas>
-          </div>
-
-          <div class="legend" aria-hidden="true">
-            <span class="legend-item"><span class="swatch swatch-good"></span><span data-say="legendGood">Good die</span></span>
-            <span class="legend-item"><span class="swatch swatch-defect"></span><span data-say="legendDefect">Defect</span></span>
-            <span class="legend-item" id="heat-legend" hidden><span class="swatch swatch-heat"></span><span data-say="legendHeat">Model focus</span></span>
-          </div>
-
-          <div class="toolbar" role="toolbar" aria-label="Drawing tools" data-say-label="ariaDrawingTools">
-            <div class="tool-group" role="group" aria-label="Tool" data-say-label="ariaTool">
-              <button type="button" class="tool-btn" id="tool-paint" data-tool="paint" aria-pressed="true" data-say="toolPaint">Paint</button>
-              <button type="button" class="tool-btn" id="tool-erase" data-tool="erase" aria-pressed="false" data-say="toolErase">Erase</button>
-            </div>
-
-            <div class="tool-group" role="group" aria-label="Brush size" data-say-label="ariaBrushSize">
-              <span class="tool-label" id="brush-size-label" data-say="brushSize">Size</span>
-              <button type="button" class="tool-btn size-btn" data-size="1" aria-label="Brush size 1" data-say-label="ariaBrushSize1" aria-pressed="false">1</button>
-              <button type="button" class="tool-btn size-btn" data-size="2" aria-label="Brush size 2" data-say-label="ariaBrushSize2" aria-pressed="true">2</button>
-              <button type="button" class="tool-btn size-btn" data-size="4" aria-label="Brush size 4" data-say-label="ariaBrushSize4" aria-pressed="false">4</button>
-            </div>
-
-            <div class="tool-group" role="group" aria-label="Wafer actions" data-say-label="ariaWaferActions">
-              <button type="button" class="tool-btn" id="btn-noise" data-say="btnNoise">Add noise</button>
-              <button type="button" class="tool-btn" id="btn-undo" disabled data-say="btnUndo">Undo</button>
-              <button type="button" class="tool-btn" id="btn-clear" data-say="btnClear">Clear</button>
-            </div>
-          </div>
+    <section id="draw-view" class="columns" aria-label="Draw mode" data-say-label="ariaDrawMode">
+      <div class="look-card stage">
+        <div class="canvas-wrap">
+          <canvas id="draw-canvas" class="wafer-canvas draw-canvas" aria-label="Wafer map drawing area" data-say-label="ariaDrawCanvas"></canvas>
         </div>
 
-        <div class="panel result-panel">
-          <h2 class="panel-title" data-say="modelSays">The model says</h2>
+        <div class="legend" aria-hidden="true">
+          <span class="legend-item"><span class="swatch swatch-good"></span><span data-say="legendGood">Good die</span></span>
+          <span class="legend-item"><span class="swatch swatch-defect"></span><span data-say="legendDefect">Defect</span></span>
+          <span class="legend-item" id="heat-legend" hidden><span class="swatch swatch-heat"></span><span data-say="legendHeat">Model focus</span></span>
+        </div>
 
-          <div class="prediction-head" id="draw-live-region" aria-live="polite" aria-atomic="true">
+        <div class="toolbar" role="toolbar" aria-label="Drawing tools" data-say-label="ariaDrawingTools">
+          <div class="tool-group" role="group" aria-label="Tool" data-say-label="ariaTool">
+            <button type="button" class="look-button is-small" id="tool-paint" aria-pressed="true" data-say="toolPaint">Paint</button>
+            <button type="button" class="look-button is-small" id="tool-erase" aria-pressed="false" data-say="toolErase">Erase</button>
+          </div>
+
+          <div class="tool-group" role="group" aria-label="Brush size" data-say-label="ariaBrushSize">
+            <span class="tool-label" data-say="brushSize">Size</span>
+            <button type="button" class="look-button is-small" data-size="1" aria-label="Brush size 1" data-say-label="ariaBrushSize1" aria-pressed="false">1</button>
+            <button type="button" class="look-button is-small" data-size="2" aria-label="Brush size 2" data-say-label="ariaBrushSize2" aria-pressed="true">2</button>
+            <button type="button" class="look-button is-small" data-size="4" aria-label="Brush size 4" data-say-label="ariaBrushSize4" aria-pressed="false">4</button>
+          </div>
+
+          <div class="tool-group" role="group" aria-label="Wafer actions" data-say-label="ariaWaferActions">
+            <button type="button" class="look-button is-small" id="btn-noise" data-say="btnNoise">Add noise</button>
+            <button type="button" class="look-button is-small" id="btn-undo" disabled data-say="btnUndo">Undo</button>
+            <button type="button" class="look-button is-small" id="btn-clear" data-say="btnClear">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="side">
+        <div class="look-card">
+          <h2 data-say="modelSays">The model says</h2>
+
+          <div class="prediction-head" aria-live="polite" aria-atomic="true">
             <p class="empty-message" id="draw-message" data-say="drawEmpty">Draw something first.</p>
             <div class="top-prediction" id="top-prediction" hidden>
-              <span class="top-class" id="top-class-name"></span>
-              <span class="top-prob" id="top-class-prob"></span>
+              <span id="top-class-name"></span>
+              <span id="top-class-prob"></span>
             </div>
             <p class="also-there" id="also-there" hidden></p>
           </div>
 
           <ul class="prob-list" id="prob-list" aria-label="Class probabilities" data-say-label="ariaProbList"></ul>
 
-          <div class="heat-control">
-            <label class="switch-label" for="heat-toggle">
-              <input type="checkbox" role="switch" id="heat-toggle" class="switch-input">
-              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              <span class="switch-text" data-say="showHeat">Show where it looked</span>
-            </label>
-          </div>
+          <button type="button" class="look-button is-small" id="heat-toggle" aria-pressed="false" data-say="showHeat">Show where it looked</button>
         </div>
 
-        <div class="panel examples-panel">
-          <h2 class="panel-title" data-say="startExample">Start from an example</h2>
+        <div class="look-card">
+          <h2 data-say="startExample">Start from an example</h2>
           <div class="example-grid" id="example-grid" role="group" aria-label="Example defect patterns" data-say-label="ariaExamples"></div>
-          <button type="button" class="tool-btn real-btn" id="btn-mix" data-say="btnMix">Two patterns at once</button>
-          <button type="button" class="tool-btn real-btn" id="btn-real" data-say="btnReal">A real factory wafer</button>
-          <p class="key-hint" id="example-note" aria-live="polite" hidden></p>
+          <div class="look-row is-even">
+            <button type="button" class="look-button is-small" id="btn-mix" data-say="btnMix">Two patterns at once</button>
+            <button type="button" class="look-button is-small" id="btn-real" data-say="btnReal">A real factory wafer</button>
+          </div>
+          <p class="quiet" id="example-note" aria-live="polite" hidden></p>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section id="game-view" class="game-layout" aria-label="You vs the model" data-say-label="modeGame" hidden>
-        <div id="game-start-area" class="panel start-panel">
-          <h2 class="panel-title" data-say="whichWafers">Which wafers?</h2>
-          <div class="source-grid">
-            <button type="button" class="tool-btn source-btn" data-source="real">
-              <strong data-say="sourceRealTitle">Real</strong>
-              <span data-say="sourceRealDesc">From a factory, picked at random</span>
-            </button>
-            <button type="button" class="tool-btn source-btn" data-source="made">
-              <strong data-say="sourceMadeTitle">Made up</strong>
-              <span data-say="sourceMadeDesc">Drawn by this page, fainter every round</span>
-            </button>
+    <section id="game-view" aria-label="You vs the model" data-say-label="modeGame" hidden>
+      <div id="game-start-area" class="game-start">
+        <div class="look-panel">
+          <h2 data-say="gameTask">Name the pattern, beat the model</h2>
+          <div class="look-row is-even" role="group" aria-label="Wafers" data-say-label="ariaSource">
+            <button type="button" class="look-button" data-source="real" aria-pressed="true" data-say="sourceReal">Real wafers</button>
+            <button type="button" class="look-button" data-source="made" aria-pressed="false" data-say="sourceMade">Made-up wafers</button>
+          </div>
+          <p id="game-source-note"></p>
+          <button type="button" class="look-button is-primary" id="game-start-btn" data-say="btnStart">Start</button>
+          <p class="look-hint" id="game-key-hint"></p>
+        </div>
+      </div>
+
+      <div id="game-play-area" class="columns" hidden>
+        <div class="look-card stage">
+          <div class="game-hud">
+            <span id="game-round-label">Round 1 of 10</span>
+            <strong id="game-score-label">You 0 : 0 Model</strong>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="game-canvas" class="wafer-canvas" aria-label="Current round wafer map" data-say-label="ariaGameCanvas"></canvas>
+          </div>
+          <div class="legend" aria-hidden="true">
+            <span class="legend-item"><span class="swatch swatch-good"></span><span data-say="legendGood">Good die</span></span>
+            <span class="legend-item"><span class="swatch swatch-defect"></span><span data-say="legendDefect">Defect</span></span>
           </div>
         </div>
 
-        <div id="game-play-area" class="game-play-grid" hidden>
-          <div class="panel game-wafer-panel">
-            <div class="game-hud">
-              <span class="round-label" id="game-round-label">Round 1 of 10</span>
-              <span class="score-label" id="game-score-label">You 0 : 0 Model</span>
-            </div>
-            <div class="canvas-wrap">
-              <canvas id="game-canvas" class="wafer-canvas" aria-label="Current round wafer map" data-say-label="ariaGameCanvas"></canvas>
-            </div>
-            <div class="legend" aria-hidden="true">
-              <span class="legend-item"><span class="swatch swatch-good"></span><span data-say="legendGood">Good die</span></span>
-              <span class="legend-item"><span class="swatch swatch-defect"></span><span data-say="legendDefect">Defect</span></span>
-            </div>
+        <div class="look-card game-controls">
+          <h2 data-say="pickPattern">Pick the defect pattern</h2>
+          <div class="choice-grid" id="game-choices" role="group" aria-label="Pattern choices" data-say-label="ariaChoices"></div>
+          <div class="round-feedback" id="game-feedback" aria-live="polite" aria-atomic="true" hidden></div>
+          <button type="button" class="look-button is-primary" id="game-next-btn" hidden data-say="btnNext">Next</button>
+          <details id="pattern-guide">
+            <summary data-say="patternGuideSummary">What do the patterns look like?</summary>
+            <dl class="pattern-guide-list" id="pattern-guide-list"></dl>
+          </details>
+        </div>
+      </div>
+
+      <div id="game-summary-area" class="look-card" hidden>
+        <div class="summary-header">
+          <div>
+            <h2 id="summary-verdict"></h2>
+            <p class="look-number" id="summary-score"></p>
           </div>
-
-          <div class="panel game-controls-panel">
-            <h2 class="panel-title" data-say="pickPattern">Pick the defect pattern</h2>
-            <p class="key-hint" id="game-key-hint"></p>
-
-            <div class="choice-grid" id="game-choices" role="group" aria-label="Pattern choices" data-say-label="ariaChoices"></div>
-
-            <div class="round-feedback" id="game-feedback" aria-live="polite" aria-atomic="true" hidden></div>
-
-            <div class="game-actions">
-              <button type="button" class="primary-btn" id="game-next-btn" hidden data-say="btnNext">Next</button>
-            </div>
-
-            <details class="pattern-guide" id="pattern-guide">
-              <summary class="pattern-guide-summary" data-say="patternGuideSummary">What do the patterns look like?</summary>
-              <dl class="pattern-guide-list" id="pattern-guide-list"></dl>
-            </details>
+          <div class="look-row">
+            <button type="button" class="look-button is-primary" id="game-replay-btn" data-say="btnReplay">Play again</button>
+            <button type="button" class="look-button" id="game-source-btn" data-say="btnToStart">Back to the start</button>
           </div>
         </div>
+        <ol class="summary-list" id="summary-list" aria-label="Round by round results" data-say-label="ariaSummaryList"></ol>
+      </div>
+    </section>
 
-        <div id="game-summary-area" class="panel summary-panel" hidden>
-          <div class="summary-header">
-            <div>
-              <h2 class="panel-title" data-say="gameOver">Game over</h2>
-              <p class="summary-score" id="summary-score"></p>
-              <p class="summary-verdict" id="summary-verdict"></p>
-            </div>
-            <div class="summary-actions">
-              <button type="button" class="primary-btn" id="game-replay-btn" data-say="btnReplay">Play again</button>
-              <button type="button" class="tool-btn" id="game-source-btn" data-say="btnOtherWafers">Other wafers</button>
-            </div>
-          </div>
-          <ol class="summary-list" id="summary-list" aria-label="Round by round results" data-say-label="ariaSummaryList"></ol>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <details>
-        <summary data-say="footerSummary">On real wafers it had never seen, the model names the right pattern 89% of the time.</summary>
-        <ul>
-          <li data-say="footerNote1">Tested on 3,120 defective wafers with one of the eight patterns (WM-811K dataset).</li>
-          <li data-say="footerNote2">It takes 8% of them for normal wafers.</li>
-          <li data-say="footerNote3">With two or three wafers laid over each other, it names every pattern and no other in 23% of the cases.</li>
-        </ul>
-      </details>
-    </footer>
-  </div>
+    <details class="quiet about">
+      <summary data-say="footerSummary">On real wafers it had never seen, the model names the right pattern 89% of the time.</summary>
+      <ul>
+        <li data-say="footerNote1">Tested on 3,120 defective wafers with one of the eight patterns (WM-811K dataset).</li>
+        <li data-say="footerNote2">It takes 8% of them for normal wafers.</li>
+        <li data-say="footerNote3">With two or three wafers laid over each other, it names every pattern and no other in 23% of the cases.</li>
+      </ul>
+    </details>
+  </main>
 
   <script src="web/words.js"></script>
   <script src="web/weights.js"></script>

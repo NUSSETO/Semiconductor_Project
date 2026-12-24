@@ -70,7 +70,7 @@
             scatter(wafer, blob(away * Math.cos(at), away * Math.sin(at), random(0.16, 0.26), random(0.12, 0.2), random(0.8, 0.95)));
         },
         'Near-full': wafer => { const dense = random(0.86, 0.97); scatter(wafer, () => dense); },
-        'Random': wafer => { const dense = random(0.25, 0.4); scatter(wafer, () => dense); },
+        'Random': wafer => { const dense = random(0.35, 0.5); scatter(wafer, () => dense); },
         'Scratch': wafer => {
             let x = random(-0.45, 0.45), y = random(-0.45, 0.45), heading = random(-Math.PI, Math.PI);
             const bend = random(-0.035, 0.035);

@@ -58,7 +58,7 @@
     userScore: 0,
     modelScore: 0,
     phase: "start",     // start, playing, revealed, summary
-    source: "",         // real or made
+    source: "real",     // real or made
     deck: [],           // shuffled real wafers that this game has not shown yet
     currentWafer: null,
     currentTrueClass: "",
@@ -88,7 +88,7 @@
     dom.toolPaint = document.getElementById("tool-paint");
     dom.toolErase = document.getElementById("tool-erase");
     dom.sizeButtons = Array.prototype.slice.call(
-      document.querySelectorAll(".size-btn")
+      document.querySelectorAll("[data-size]")
     );
     dom.btnNoise = document.getElementById("btn-noise");
     dom.btnUndo = document.getElementById("btn-undo");
@@ -108,7 +108,12 @@
     dom.btnReal = document.getElementById("btn-real");
     dom.exampleNote = document.getElementById("example-note");
     dom.gameStartArea = document.getElementById("game-start-area");
+    dom.sourceButtons = Array.prototype.slice.call(
+      document.querySelectorAll("[data-source]")
+    );
+    dom.gameSourceNote = document.getElementById("game-source-note");
     dom.gameKeyHint = document.getElementById("game-key-hint");
+    dom.gameStartBtn = document.getElementById("game-start-btn");
     dom.gameSourceBtn = document.getElementById("game-source-btn");
     dom.gamePlayArea = document.getElementById("game-play-area");
     dom.gameSummaryArea = document.getElementById("game-summary-area");
@@ -1057,7 +1062,8 @@
     for (var i = 0; i < choiceButtons.length; i++) {
       var btn = choiceButtons[i];
       btn.disabled = false;
-      btn.classList.remove("is-selected", "is-answer");
+      btn.classList.remove("is-answer");
+      btn.setAttribute("aria-pressed", "false");
     }
   }
 
@@ -1100,6 +1106,7 @@
     dom.gameStartArea.hidden = false;
     dom.gamePlayArea.hidden = true;
     dom.gameSummaryArea.hidden = true;
+    dom.gameStartBtn.focus();
   }
 
   function chooseSource(source) {
@@ -1108,11 +1115,12 @@
     for (var i = 0; i < choiceButtons.length; i++) {
       choiceButtons[i].hidden = i >= count;
     }
-    dom.gameKeyHint.textContent = say(
-      source === "real" ? "gameHintReal" : "gameHintMade",
-      { count: count }
-    );
-    startNewGame();
+    for (var j = 0; j < dom.sourceButtons.length; j++) {
+      var btn = dom.sourceButtons[j];
+      btn.setAttribute("aria-pressed", String(btn.getAttribute("data-source") === source));
+    }
+    dom.gameSourceNote.textContent = say(source === "real" ? "sourceNoteReal" : "sourceNoteMade");
+    dom.gameKeyHint.textContent = say("gameHint", { count: count });
   }
 
   function startNewGame() {
@@ -1191,7 +1199,7 @@
       var btn = choiceButtons[i];
       var cls = btn.getAttribute("data-class");
       btn.disabled = true;
-      btn.classList.toggle("is-selected", cls === chosenClass);
+      btn.setAttribute("aria-pressed", String(cls === chosenClass));
       btn.classList.toggle("is-answer", cls === trueClass);
     }
 
@@ -1388,7 +1396,7 @@
       if (name !== NORMAL) {
         var exBtn = document.createElement("button");
         exBtn.type = "button";
-        exBtn.className = "example-btn";
+        exBtn.className = "look-button is-small";
         exBtn.textContent = shortLabelOf(name);
         exBtn.setAttribute("data-class", name);
         dom.exampleGrid.appendChild(exBtn);
@@ -1396,7 +1404,7 @@
 
       var choiceBtn = document.createElement("button");
       choiceBtn.type = "button";
-      choiceBtn.className = "choice-btn";
+      choiceBtn.className = "look-button choice-btn";
       choiceBtn.setAttribute("data-class", name);
 
       var keyBadge = document.createElement("span");
@@ -1459,7 +1467,7 @@
       if (active === dom.gameNextBtn) {
         return;
       }
-      if (active && active.closest && active.closest("summary, .mode-btn")) {
+      if (active && active.closest && active.closest("summary, .look-tab")) {
         return;
       }
       event.preventDefault();
@@ -1499,20 +1507,21 @@
     dom.btnClear.addEventListener("click", clearDraw);
 
     dom.exampleGrid.addEventListener("click", function (event) {
-      var btn = event.target.closest(".example-btn");
+      var btn = event.target.closest("[data-class]");
       if (btn) {
         loadExample(btn.getAttribute("data-class"));
       }
     });
 
-    dom.heatToggle.addEventListener("change", function () {
-      drawState.showHeat = dom.heatToggle.checked;
+    dom.heatToggle.addEventListener("click", function () {
+      drawState.showHeat = !drawState.showHeat;
+      dom.heatToggle.setAttribute("aria-pressed", String(drawState.showHeat));
       dom.heatLegend.hidden = !drawState.showHeat;
       redrawDrawCanvas();
     });
 
     dom.gameChoices.addEventListener("click", function (event) {
-      var btn = event.target.closest(".choice-btn");
+      var btn = event.target.closest("[data-class]");
       if (btn && !btn.disabled) {
         submitPlayerGuess(btn.getAttribute("data-class"));
       }
@@ -1521,12 +1530,12 @@
     dom.gameNextBtn.addEventListener("click", advanceGameRound);
     dom.gameReplayBtn.addEventListener("click", startNewGame);
     dom.gameSourceBtn.addEventListener("click", showGameStart);
-    dom.gameStartArea.addEventListener("click", function (event) {
-      var btn = event.target.closest(".source-btn");
-      if (btn) {
-        chooseSource(btn.getAttribute("data-source"));
-      }
-    });
+    for (var k = 0; k < dom.sourceButtons.length; k++) {
+      dom.sourceButtons[k].addEventListener("click", function (event) {
+        chooseSource(event.currentTarget.getAttribute("data-source"));
+      });
+    }
+    dom.gameStartBtn.addEventListener("click", startNewGame);
     dom.btnMix.addEventListener("click", loadMix);
     dom.btnReal.addEventListener("click", loadRealWafer);
 
@@ -1582,6 +1591,7 @@
       return name !== NORMAL;
     });
     buildDynamicUI();
+    chooseSource(gameState.source);
     updateGameHud();
     bindEvents();
 
