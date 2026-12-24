@@ -10,7 +10,7 @@ An automated defect classification system for semiconductor wafer maps using Con
 
 ## 🖐️ Try it
 
-Double-click `playground.html`. Nothing to install and no server: the trained network runs in the browser.
+Double-click `playground.html`. Nothing to install and no server: the trained network runs in the browser. The page is in Traditional Chinese in a Chinese browser, in English in any other.
 
 - **Draw**: paint defects on a wafer and watch the answer change.
 - **Two patterns at once**: a wafer with two patterns; the network says what else it sees besides its main answer.

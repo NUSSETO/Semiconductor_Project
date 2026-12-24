@@ -473,6 +473,10 @@ main {
   font-size: 0.88rem;
 }
 
+html[lang="zh-Hant"] .prob-row {
+  grid-template-columns: 152px minmax(0, 1fr) 42px;
+}
+
 .prob-name {
   color: var(--text-muted);
   white-space: nowrap;

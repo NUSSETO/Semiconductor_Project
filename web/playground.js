@@ -9,7 +9,6 @@
   var HEAT_UPSCALE = 60;
   var THUMB_CSS_SIZE = 64;
 
-  var EMPTY_MESSAGE = "Draw something first.";
   // Patterns that can share a wafer; the others hide everything or exclude each other.
   var PAIRS = [
     ["Center", "Edge-Ring"], ["Center", "Edge-Loc"], ["Center", "Scratch"], ["Center", "Loc"],
@@ -18,17 +17,9 @@
   ];
   var NORMAL = "none";  // the dataset's name for a wafer without a pattern
 
-  var PATTERN_HINTS = {
-    Center: "a cluster in the middle",
-    Donut: "a ring around a clean middle",
-    "Edge-Loc": "a cluster at one part of the edge",
-    "Edge-Ring": "defects all along the edge",
-    Loc: "a cluster away from the middle and the edge",
-    "Near-full": "almost every die fails",
-    Random: "scattered everywhere",
-    Scratch: "a thin line",
-    none: "a few stray defects, no pattern"
-  };
+  function say(key, values) {
+    return window.WaferWords.say(key, values);
+  }
 
   var darkModeQuery = window.matchMedia
     ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -157,9 +148,7 @@
       typeof window.WaferPatterns.make === "function";
 
     if (!modelOk || !patternsOk) {
-      showFatalError(
-        "The model or pattern scripts could not be loaded, so the playground cannot start."
-      );
+      showFatalError(say("errLoadScripts"));
       return false;
     }
     return true;
@@ -217,7 +206,19 @@
   }
 
   function labelOf(name) {
-    return name === NORMAL ? "Normal" : name;
+    var key = "class_" + name;
+    if (Object.prototype.hasOwnProperty.call(window.WaferWords.en, key)) {
+      return say(key);
+    }
+    return name === NORMAL ? say("class_none") : name;
+  }
+
+  function shortLabelOf(name) {
+    var key = "short_" + name;
+    if (Object.prototype.hasOwnProperty.call(window.WaferWords.en, key)) {
+      return say(key);
+    }
+    return name === NORMAL ? say("short_none") : name;
   }
 
   function normalizePrediction(raw) {
@@ -622,11 +623,19 @@
       })
       .filter(function (other) { return other.chance > 0.5 && other.index !== pred.top; })
       .sort(function (a, b) { return b.chance - a.chance; })
-      .map(function (other) { return other.name + " " + formatPercent(other.chance); });
+      .map(function (other) {
+        return say("alsoItem", {
+          name: shortLabelOf(other.name),
+          pct: formatPercent(other.chance)
+        });
+      });
     if (!others.length) {
       return "";
     }
-    return (classes[pred.top] === NORMAL ? "But maybe: " : "Also there: ") + others.join(", ");
+    var list = others.join(say("alsoSep"));
+    return say(classes[pred.top] === NORMAL ? "butMaybe" : "alsoThere", {
+      list: list
+    });
   }
 
   function renderDrawResult() {
@@ -642,7 +651,7 @@
     }
 
     if (!pred) {
-      dom.drawMessage.textContent = EMPTY_MESSAGE;
+      dom.drawMessage.textContent = say("drawEmpty");
       dom.drawMessage.hidden = false;
       dom.topPrediction.hidden = true;
       updateProbBars(null);
@@ -701,7 +710,7 @@
       return;     // cleared while the network was thinking
     }
     drawState.prediction = raw ? normalizePrediction(raw) : null;
-    drawState.error = raw ? "" : "The model could not evaluate this wafer.";
+    drawState.error = raw ? "" : say("errPredict");
     renderDrawResult();
     if (drawState.showHeat) {
       redrawDrawCanvas();
@@ -918,7 +927,7 @@
         throw new Error("Invalid blank wafer");
       }
     } catch (err) {
-      drawState.error = "Could not create a blank wafer.";
+      drawState.error = say("errBlankWafer");
       renderDrawResult();
       return;
     }
@@ -936,7 +945,7 @@
         throw new Error("Invalid example wafer");
       }
     } catch (err) {
-      drawState.error = "Could not generate an example wafer.";
+      drawState.error = say("errExampleWafer");
       renderDrawResult();
       return;
     }
@@ -945,12 +954,18 @@
 
   function loadMix() {
     var names = PAIRS[Math.floor(Math.random() * PAIRS.length)];
-    showExample(window.WaferPatterns.mix(names), "Made of: " + names.join(" and ") + ".");
+    showExample(
+      window.WaferPatterns.mix(names),
+      say("mixNote", {
+        first: shortLabelOf(names[0]),
+        second: shortLabelOf(names[1])
+      })
+    );
   }
 
   function loadRealWafer() {
     var entry = window.REAL_WAFERS[Math.floor(Math.random() * window.REAL_WAFERS.length)];
-    showExample(unpackWafer(entry), "Its label in the dataset: " + labelOf(entry[0]) + ".");
+    showExample(unpackWafer(entry), say("realNote", { label: labelOf(entry[0]) }));
   }
 
   function showExample(wafer, note) {
@@ -1023,15 +1038,19 @@
       var raw = window.WaferModel.predict(gameState.currentWafer);
       gameState.currentModelPred = amongChoices(normalizePrediction(raw));
     } catch (err) {
-      gameState.currentModelError = "The model could not evaluate this wafer.";
+      gameState.currentModelError = say("errPredict");
     }
   }
 
   function updateGameHud() {
-    dom.gameRoundLabel.textContent =
-      "Round " + (gameState.roundIndex + 1) + " of " + TOTAL_ROUNDS;
-    dom.gameScoreLabel.textContent =
-      "You " + gameState.userScore + " : " + gameState.modelScore + " Model";
+    dom.gameRoundLabel.textContent = say("roundLabel", {
+      round: gameState.roundIndex + 1,
+      total: TOTAL_ROUNDS
+    });
+    dom.gameScoreLabel.textContent = say("scoreLabel", {
+      user: gameState.userScore,
+      model: gameState.modelScore
+    });
   }
 
   function resetChoiceButtons() {
@@ -1057,7 +1076,7 @@
       }
       gameState.currentWafer = wafer;
     } catch (err) {
-      showFatalError("Could not generate a wafer for this round.");
+      showFatalError(say("errRoundWafer"));
       return;
     }
 
@@ -1089,9 +1108,10 @@
     for (var i = 0; i < choiceButtons.length; i++) {
       choiceButtons[i].hidden = i >= count;
     }
-    dom.gameKeyHint.textContent =
-      (source === "real" ? "Real wafers, some hard to call. " : "Fainter every round. ") +
-      "Keys 1 to " + count + " answer, Enter goes on.";
+    dom.gameKeyHint.textContent = say(
+      source === "real" ? "gameHintReal" : "gameHintMade",
+      { count: count }
+    );
     startNewGame();
   }
 
@@ -1112,7 +1132,7 @@
 
     var left = document.createElement("span");
     var strong = document.createElement("strong");
-    strong.textContent = labelText + ": ";
+    strong.textContent = labelText;
     left.appendChild(strong);
     left.appendChild(document.createTextNode(valueText));
     line.appendChild(left);
@@ -1120,7 +1140,7 @@
     if (typeof badgeRight === "boolean") {
       var badge = document.createElement("span");
       badge.className = "badge " + (badgeRight ? "badge-right" : "badge-wrong");
-      badge.textContent = badgeRight ? "Right" : "Wrong";
+      badge.textContent = say(badgeRight ? "badgeRight" : "badgeWrong");
       line.appendChild(badge);
     }
     return line;
@@ -1139,11 +1159,12 @@
     var modelRight = false;
 
     if (gameState.currentModelPred) {
-      modelClass = labelOf(classes[gameState.currentModelPred.top]);
+      var modelId = classes[gameState.currentModelPred.top];
+      modelClass = labelOf(modelId);
       modelPct = formatPercent(
         gameState.currentModelPred.probs[gameState.currentModelPred.top]
       );
-      modelRight = modelClass === trueClass;
+      modelRight = modelId === trueClass;
     }
 
     if (userRight) {
@@ -1175,9 +1196,15 @@
     }
 
     dom.gameFeedback.textContent = "";
-    dom.gameFeedback.appendChild(createFeedbackRow("Right answer", labelOf(trueClass)));
     dom.gameFeedback.appendChild(
-      createFeedbackRow("Your answer", labelOf(chosenClass), userRight)
+      createFeedbackRow(say("feedbackRightAnswerLabel"), labelOf(trueClass))
+    );
+    dom.gameFeedback.appendChild(
+      createFeedbackRow(
+        say("feedbackYourAnswerLabel"),
+        labelOf(chosenClass),
+        userRight
+      )
     );
 
     if (gameState.currentModelError) {
@@ -1188,8 +1215,8 @@
     } else {
       dom.gameFeedback.appendChild(
         createFeedbackRow(
-          "Model answer",
-          modelClass + " (" + modelPct + ")",
+          say("feedbackModelAnswerLabel"),
+          say("feedbackModelValue", { label: modelClass, pct: modelPct }),
           modelRight
         )
       );
@@ -1206,15 +1233,17 @@
     dom.gamePlayArea.hidden = true;
     dom.gameSummaryArea.hidden = false;
 
-    dom.summaryScore.textContent =
-      "You " + gameState.userScore + " : " + gameState.modelScore + " Model";
+    dom.summaryScore.textContent = say("scoreLabel", {
+      user: gameState.userScore,
+      model: gameState.modelScore
+    });
 
     if (gameState.userScore > gameState.modelScore) {
-      dom.summaryVerdict.textContent = "You beat the model.";
+      dom.summaryVerdict.textContent = say("verdictWin");
     } else if (gameState.userScore < gameState.modelScore) {
-      dom.summaryVerdict.textContent = "The model won this game.";
+      dom.summaryVerdict.textContent = say("verdictLose");
     } else {
-      dom.summaryVerdict.textContent = "It ended in a tie.";
+      dom.summaryVerdict.textContent = say("verdictTie");
     }
 
     dom.summaryList.textContent = "";
@@ -1228,7 +1257,10 @@
       thumb.className = "summary-thumb";
       thumb.setAttribute(
         "aria-label",
-        "Round " + entry.round + " wafer, " + labelOf(entry.trueClass)
+        say("summaryThumbLabel", {
+          round: entry.round,
+          label: labelOf(entry.trueClass)
+        })
       );
       li.appendChild(thumb);
 
@@ -1237,11 +1269,17 @@
 
       var title = document.createElement("div");
       title.className = "summary-round-title";
-      title.textContent = "Round " + entry.round + ": " + labelOf(entry.trueClass);
+      title.textContent = say("summaryRoundTitle", {
+        round: entry.round,
+        label: labelOf(entry.trueClass)
+      });
       details.appendChild(title);
 
       details.appendChild(
-        createSummaryRow("You", labelOf(entry.userClass), entry.userRight)
+        createSummaryRow(
+          say("summaryYou", { answer: labelOf(entry.userClass) }),
+          entry.userRight
+        )
       );
 
       if (entry.modelError) {
@@ -1251,7 +1289,10 @@
         details.appendChild(modelErr);
       } else {
         details.appendChild(
-          createSummaryRow("Model", entry.modelClass, entry.modelRight)
+          createSummaryRow(
+            say("summaryModel", { answer: entry.modelClass }),
+            entry.modelRight
+          )
         );
       }
 
@@ -1263,14 +1304,14 @@
     dom.gameReplayBtn.focus();
   }
 
-  function createSummaryRow(who, answer, isRight) {
+  function createSummaryRow(text, isRight) {
     var row = document.createElement("div");
     row.className = "summary-row";
-    row.appendChild(document.createTextNode(who + ": " + answer + " "));
+    row.appendChild(document.createTextNode(text));
 
     var badge = document.createElement("span");
     badge.className = "badge " + (isRight ? "badge-right" : "badge-wrong");
-    badge.textContent = isRight ? "Right" : "Wrong";
+    badge.textContent = say(isRight ? "badgeRight" : "badgeWrong");
     row.appendChild(badge);
     return row;
   }
@@ -1348,7 +1389,7 @@
         var exBtn = document.createElement("button");
         exBtn.type = "button";
         exBtn.className = "example-btn";
-        exBtn.textContent = name;
+        exBtn.textContent = shortLabelOf(name);
         exBtn.setAttribute("data-class", name);
         dom.exampleGrid.appendChild(exBtn);
       }
@@ -1374,7 +1415,13 @@
       var dt = document.createElement("dt");
       dt.textContent = labelOf(name);
       var dd = document.createElement("dd");
-      dd.textContent = PATTERN_HINTS[name] || "";
+      var hintKey = "hint_" + name;
+      dd.textContent = Object.prototype.hasOwnProperty.call(
+        window.WaferWords.en,
+        hintKey
+      )
+        ? say(hintKey)
+        : "";
       dom.patternGuideList.appendChild(dt);
       dom.patternGuideList.appendChild(dd);
     }
@@ -1485,6 +1532,13 @@
 
     document.addEventListener("keydown", handleKeyDown);
 
+    // Opened with the mouse, the guide must not keep the focus: Enter goes on to the next wafer.
+    document.getElementById("pattern-guide").addEventListener("click", function (event) {
+      if (event.detail && gameState.phase === "revealed") {
+        dom.gameNextBtn.focus();
+      }
+    });
+
     var handleRedrawAll = function () {
       if (currentMode === "draw") {
         redrawDrawCanvas();
@@ -1516,6 +1570,9 @@
 
   function init() {
     cacheDom();
+    if (window.WaferWords && typeof window.WaferWords.apply === "function") {
+      window.WaferWords.apply();
+    }
     if (!checkDependencies()) {
       return;
     }
@@ -1525,6 +1582,7 @@
       return name !== NORMAL;
     });
     buildDynamicUI();
+    updateGameHud();
     bindEvents();
 
     try {
@@ -1534,7 +1592,7 @@
       }
       drawState.wafer = blank;
     } catch (err) {
-      showFatalError("Could not create the initial wafer.");
+      showFatalError(say("errInitWafer"));
       return;
     }
 
